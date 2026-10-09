@@ -1,5 +1,43 @@
 # ALAS on this Mac
 
+## Preserving Mac fixes when updating (2026-10-09)
+
+The active installation is `/Users/yuhua/Downloads/alas` on local branch
+`mac-local`. Official changes through `7d6a415e` have been merged into this
+branch. Earlier installation-path notes below are historical.
+
+Local fixes, launchers, Mac dependency manifests, and regression tests are
+saved in commit `0757d274a`. Tag `mac-before-update-2026-10-09` marks that
+pre-update source state. The bundled environment and personal settings remain
+local files; retain the full-folder backup for those.
+
+Automatic installation and dependency replacement remain disabled in
+`config/deploy.yaml`. Do not enable AutoUpdate or use the built-in installer
+for this custom branch: its hard reset can erase local commits. The GUI also
+skips version comparisons when it sees a local custom commit, so its
+“up-to-date” status is not authoritative for this branch.
+
+For future updates, stop ALAS, confirm the branch is `mac-local`, and commit
+any new source customizations. Then use system Git from this folder:
+
+```sh
+/usr/bin/git fetch origin master
+/usr/bin/git log --oneline HEAD..origin/master
+/usr/bin/git merge --no-ff --no-commit origin/master
+```
+
+Review and resolve any conflicts; never resolve them wholesale by discarding
+the Mac side. Check upstream dependency changes against the Mac environment.
+Run the tests under `tests/device`, `tests/performance`, and `tests/combat`
+with pytest, then commit the merge and run `Start ALAS.command`. The test
+runner can live in a temporary external directory; it need not alter the
+runtime environment. If an uncommitted merge cannot be resolved safely,
+`/usr/bin/git merge --abort` returns to the pre-merge source state.
+
+Verification for this update: all 106 local regression tests pass, pip reports
+no broken requirements, and native OCR correctly recognizes a generated
+12345 image. Game interaction is not part of these offline tests.
+
 ## Automatic emulator lifecycle (2026-10-03)
 
 Choose **Optimization → When Task Queue is Empty → Quit Emulator** to let the
