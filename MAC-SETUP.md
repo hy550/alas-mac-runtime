@@ -1,0 +1,99 @@
+# ALAS on this Mac
+
+## Automatic emulator lifecycle (2026-10-03)
+
+Choose **Optimization → When Task Queue is Empty → Quit Emulator** to let the
+ALAS scheduler manage BlueStacks Air. This option is enabled for the `alas`
+profile. Restart the ALAS server and start the scheduler to load the new code.
+
+When a task becomes due, ALAS opens BlueStacks Air if it is closed, waits for
+Android and the configured game package to become available, then schedules
+game login before the task. An already running emulator is reused. When no
+tasks are due, ALAS quits BlueStacks Air and keeps waiting in the background.
+The existing task-hoarding interval still applies. If every task is disabled,
+ALAS keeps the emulator closed and watches for configuration changes.
+
+This mode supports the default BlueStacks Air instance on macOS, identified by
+the configured localhost serial and its port in BlueStacks' host configuration.
+The Windows emulator instance name/path fields do not control this mode. It
+does not require error handling to be enabled for normal scheduled startup;
+the existing error-recovery behavior remains available separately.
+
+Startup is limited to 180 seconds. Quit first requests normal shutdown and
+waits up to 30 seconds; an exit confirmation or unresponsive application uses
+the existing verified BlueStacks process shutdown fallback. Failures are
+reported rather than running tasks against an unavailable emulator. ALAS
+itself must remain running, and the Mac must remain awake, to launch future work.
+
+If macOS fails to resolve the application-ID status query, ALAS checks the
+running application list through AppKit before deciding whether to launch or
+quit BlueStacks. Both checks share the existing timeout, and startup remains
+cancellable. Failed commands now include their macOS/ADB diagnostic output in
+the log so a future failure reports its cause, rather than only an exit code.
+
+Select **Close Game**, **Goto Main Page**, or **Stay There** to return to the
+previous idle policies. Verification uses simulated application and Android
+commands; the live emulator is not interrupted by the tests.
+
+Installed at `/Volumes/new volume/alas` for Apple silicon.
+
+## Open and stop
+
+Double-click `Start ALAS.command` in Finder. It starts ALAS as a detached background process and opens http://127.0.0.1:22267/ in your browser. Once it reports that ALAS is running, you can close Terminal, Codex, and the browser. Reopening Start opens the same running server without creating another instance.
+
+Click Start inside the ALAS web interface to run the scheduler. Closing the browser leaves that scheduler running. Double-click `Stop ALAS.command` to stop the server and its ALAS workers. The emulator remains open.
+
+To launch without opening a browser, run `./"Start ALAS.command" --no-browser` from this folder. Reopen the web address whenever you need the controls.
+
+After logging out or restarting your Mac, run Start again and start the scheduler in the web interface. Keep the Mac awake and the emulator running for automation to continue.
+
+The launcher helper, process identity file, and lock live in `.local`; no service or login item is installed. The launcher starts a new process session with redirected input/output, so closing its parent app does not stop ALAS. Normal ALAS logs remain in `log/`, with startup errors in `.local/alas-background.log`. The previous foreground launcher is backed up as `.local/Start-ALAS.before-background.command` (use Stop first, then copy the backup to the project root as `Start ALAS.command` to restore it).
+
+The external volume must remain connected. This installation is tied to its current folder path.
+
+## Device setup
+
+The current profile uses BlueStacks at 127.0.0.1:5555, with ADB screenshots and minitouch controls. Keep BlueStacks running with Azur Lane available before starting the scheduler. Port 5037 is the ADB server port, not the emulator device address.
+
+## Installation details
+
+- Official repository: https://github.com/LmeSzinc/AzurLaneAutoScript
+- Installed revision: c0476fb
+- Native ARM Python 3.8.19 and MXNet 1.5.1, following the Mac environment linked by the project's wiki.
+- Local dependencies and Google platform tools are in `.local`.
+- Runtime configuration is in `config/deploy.yaml`; game settings are in `config/alas.json`.
+- Interface is English and listens only on 127.0.0.1:22267.
+- Automatic updates and automatic dependency installation are disabled to preserve Mac compatibility. The standard requirements file targets older Windows packages; do not install it over this environment.
+- Mac package requirements: `.local/requirements-mac.txt`. Installed versions: `.local/requirements-installed.txt` and `.local/conda-explicit.txt`.
+- Conda's OpenCV-specific `config-3.8.py` was moved to `.local/opencv-conda-config-3.8.py.disabled` so the matching pip OpenCV 4.8.1 binary loads. Restoring Conda OpenCV may require repeating this adjustment.
+- MXNet emits a model-version warning (model 1.6 / runtime 1.5.1); the actual numeric OCR test passed.
+
+Verified at installation: dependency consistency, web interface and settings page, and OCR recognition of a generated numeric image. Local recovery changes are described below.
+
+Repair: replaced the lxml 5.1.0 pip wheel (missing native XML/EXSLT symbols) with Anaconda ARM lxml 4.9.2. Verified XML parsing, XPath, EXSLT date transformation, and ALAS Device module import. Keep lxml supplied by Conda.
+
+## CPU optimization (2026-09-25)
+
+The background launcher helper (`.local/alas-background.py`) sets OMP_NUM_THREADS=2, OPENBLAS_NUM_THREADS=2 and MXNET_CPU_WORKER_NTHREADS=1 before Python starts. These settings are inherited by ALAS worker processes. Use Stop and then Start to apply environment changes; reopening Start while ALAS is already running does not change its environment.
+
+A repeated 100-image numeric OCR benchmark measured about 89% lower process CPU time with similar elapsed time. This is a small-image OCR result, not a whole-application or emulator saving. Map detection and full gameplay still need observation.
+
+To revert the CPU limits, remove those three entries from `environment.update` in `.local/alas-background.py`, then use Stop and Start. The original foreground launcher without the CPU limits is saved as `.local/Start-ALAS.before-thread-limits.command`.
+
+## BlueStacks Air error recovery
+
+With ALAS error handling enabled (`Alas.Error.HandleError`, already enabled in this profile), game-stuck, too-many-clicks, game-client-bug, and map-detection errors now attempt to quit and reopen BlueStacks Air. This includes Operation Siren zone-name recognition failures such as `Unable to find OS globe zone: 补给`. Restarting allows another attempt; it does not correct a persistent OCR or screen-recognition problem. ALAS waits for Android to finish booting and for the game package to become available, recreates its device connection, and schedules the normal game restart/login task.
+
+Recovery uses BlueStacks' registered application identifier, so the app can remain at `/Volumes/new volume/application/BlueStacks.app`. macOS may request permission for ALAS/Python to control BlueStacks. After requesting Quit, ALAS waits up to 30 seconds for the app to exit. If the exit confirmation dialog or a freeze prevents this, it verifies the BlueStacks executable's bundle identity and terminates that process, escalating to force quit after 5 seconds if needed. It waits for process exit before reopening, then allows up to 180 seconds for Android readiness. If stopping or reopening fails, ALAS stops and logs that human intervention is needed. Each external command also has a timeout.
+
+Each handled error makes one restart attempt. The scheduler's existing three-failure limit remains in effect. Connection failures during device initialization also get one recovery attempt followed by one initialization retry. At runtime, a request for human intervention attempts recovery only if the configured default BlueStacks instance is disconnected. Offline detection reads the default instance's port from `/Users/Shared/Library/Application Support/BlueStacks/bluestacks.conf`, so it does not depend on Android responding. Other errors retain their existing handling.
+
+Use `Stop ALAS.command`, then `Start ALAS.command`, and start the scheduler in the web interface to load this code. Automated recovery tests simulate macOS and Android commands. A live disconnected-emulator recovery was also verified on 2026-09-26: BlueStacks reopened and Android and the configured game package became available.
+
+The exit-confirmation fallback was verified live the same evening: the normal quit request failed, ALAS terminated the verified BlueStacks process, reopened the app, and confirmed Android/game readiness.
+
+## System reinstall recovery (2026-09-27)
+
+The project-local Python environment survived the reinstall. The replacement BlueStacks instance reports Android 13 (SDK 33), which this ALAS revision excludes from DroidCast selection. Automatic screenshot selection failed while its Android automation helpers were missing. Restored atx-agent, minitouch, and the UIAutomator helper packages from the existing local cache. Set the screenshot method to ADB and retained minitouch controls. Verified 1280×720 capture and the minitouch connection on the new instance.
+
+The pre-repair settings are saved at `.local/alas-before-reinstall-repair-2026-09-27.json`. Continue using `Start ALAS.command`, then Start in the web interface. The Python runtime is bundled in `.local/env`; missing Apple command-line developer tools do not prevent this launcher from running. Full gameplay is separate from the connection and startup checks.

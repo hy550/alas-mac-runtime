@@ -119,6 +119,7 @@ class AlasGUI(Frame):
         # rendered state cache
         self.rendered_cache = []
         self.inst_cache = []
+        self._overview_task_buttons = {}
         self.load_home = False
         self.af_flag = False
 
@@ -609,11 +610,20 @@ class AlasGUI(Frame):
                     ],
                     size="auto auto",
                 )
-                put_button(
-                    label=t("Gui.Button.Setting"),
-                    onclick=lambda: self.alas_set_group(func.command),
-                    color="off",
-                )
+                # Clearing a scope does not release PyWebIO's registered
+                # callbacks. Reuse each button across the periodic redraws,
+                # and retain only its command, not a historical Function.
+                label = t("Gui.Button.Setting")
+                key = (func.command, label)
+                button = self._overview_task_buttons.get(key)
+                if button is None:
+                    button = put_button(
+                        label=label,
+                        onclick=partial(self.alas_set_group, func.command),
+                        color="off",
+                    )
+                    self._overview_task_buttons[key] = button
+                button.show()
 
         clear("running_tasks")
         clear("pending_tasks")

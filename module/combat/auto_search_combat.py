@@ -2,6 +2,7 @@ from module.base.timer import Timer
 from module.campaign.campaign_status import CampaignStatus
 from module.combat.assets import *
 from module.combat.combat import Combat
+from module.combat.defeat_assets import AUTO_SEARCH_DEFEAT_CONFIRM, AUTO_SEARCH_DEFEAT_SKILL
 from module.exception import CampaignEnd
 from module.handler.assets import AUTO_SEARCH_MAP_OPTION_ON
 from module.logger import logger
@@ -205,6 +206,19 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
         """
         return False
 
+    def handle_auto_search_defeat(self):
+        # The new CN defeat prompt has neither a rank nor EXP information.
+        # Require two independent regions before dismissing it; keep the
+        # existing flow on other servers until their prompts are validated.
+        if self.config.SERVER != 'cn':
+            return False
+        if self.appear(AUTO_SEARCH_DEFEAT_SKILL, offset=(5, 5), similarity=0.9) \
+                and self.appear(AUTO_SEARCH_DEFEAT_CONFIRM, offset=(5, 5), similarity=0.9, interval=2):
+            logger.warning('Auto search defeat, closing defeat prompt')
+            self.device.click(AUTO_SEARCH_DEFEAT_CONFIRM)
+            return True
+        return False
+
     def auto_search_combat_execute(self, emotion_reduce, fleet_index):
         """
         Args:
@@ -280,6 +294,8 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
                 raise CampaignEnd
             if self.is_combat_executing():
                 continue
+            if self.handle_auto_search_defeat():
+                continue
             if self.handle_get_ship():
                 continue
             if self.appear(BATTLE_STATUS_S) or self.appear(BATTLE_STATUS_A) or self.appear(BATTLE_STATUS_B) \
@@ -311,6 +327,8 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
                 raise CampaignEnd
 
             # Combat status
+            if self.handle_auto_search_defeat():
+                continue
             if self.handle_get_ship():
                 continue
             if self.handle_auto_search_map_option():

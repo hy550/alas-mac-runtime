@@ -10,6 +10,7 @@ from cached_property import cached_property
 from module.base.decorator import del_cached_property
 from module.config.config import AzurLaneConfig, TaskEnd
 from module.config.deep import deep_get, deep_set
+from module.device.env import IS_MACINTOSH
 from module.exception import *
 from module.logger import logger
 from module.notify import handle_notify
@@ -26,6 +27,7 @@ class AzurLaneAutoScript:
         # Failure count of tasks
         # Key: str, task name, value: int, failure count
         self.failure_record = {}
+        self._emulator_login_required = False
 
     @cached_property
     def config(self):
@@ -41,16 +43,18 @@ class AzurLaneAutoScript:
 
     @cached_property
     def device(self):
-        try:
-            from module.device.device import Device
-            device = Device(config=self.config)
-            return device
-        except RequestHumanTakeover:
-            logger.critical('Request human takeover')
-            exit(1)
-        except Exception as e:
-            logger.exception(e)
-            exit(1)
+        from module.device.device import Device
+        for attempt in range(2):
+            try:
+                return Device(config=self.config)
+            except RequestHumanTakeover:
+                if attempt == 0 and self.recover_bluestacks_air_connection():
+                    continue
+                logger.critical('Request human takeover')
+                exit(1)
+            except Exception as e:
+                logger.exception(e)
+                exit(1)
 
     @cached_property
     def checker(self):
@@ -77,6 +81,8 @@ class AzurLaneAutoScript:
         except (GameStuckError, GameTooManyClickError) as e:
             logger.error(e)
             self.save_error_log()
+            if self.recover_bluestacks_air():
+                return False
             logger.warning(f'Game stuck, {self.device.package} will be restarted in 10 seconds')
             logger.warning('If you are playing by hand, please stop Alas')
             self.config.task_call('Restart')
@@ -85,6 +91,8 @@ class AzurLaneAutoScript:
         except GameBugError as e:
             logger.warning(e)
             self.save_error_log()
+            if self.recover_bluestacks_air():
+                return False
             logger.warning('An error has occurred in Azur Lane game client, Alas is unable to handle')
             logger.warning(f'Restarting {self.device.package} to fix it')
             self.config.task_call('Restart')
@@ -115,6 +123,9 @@ class AzurLaneAutoScript:
             )
             exit(1)
         except RequestHumanTakeover:
+            if self.recover_bluestacks_air_connection():
+                self.config.task_call('Restart')
+                return False
             logger.critical('Request human takeover')
             handle_notify(
                 self.config.Error_OnePushConfig,
@@ -125,12 +136,48 @@ class AzurLaneAutoScript:
         except Exception as e:
             logger.exception(e)
             self.save_error_log()
+            if isinstance(e, MapDetectionError) and self.recover_bluestacks_air():
+                return False
             handle_notify(
                 self.config.Error_OnePushConfig,
                 title=f"Alas <{self.config_name}> crashed",
                 content=f"<{self.config_name}> Exception occured",
             )
             exit(1)
+
+    def recover_bluestacks_air_connection(self):
+        """Recover offline Air even when Device initialization never finished."""
+        if not IS_MACINTOSH or not self.config.Error_HandleError:
+            return False
+        from module.device.connection_attr import ConnectionAttr
+        from module.device.platform.bluestacks_air import recover_disconnected_bluestacks_air
+        connection = object.__new__(ConnectionAttr)
+        serial = ConnectionAttr.revise_serial(str(self.config.Emulator_Serial))
+        if not recover_disconnected_bluestacks_air(
+                connection.adb_binary, serial, self.config.Emulator_PackageName):
+            return False
+        device = self.__dict__.get('device')
+        if device is not None:
+            device.release_resource()
+            del_cached_property(self, 'device')
+        return True
+
+    def recover_bluestacks_air(self):
+        """Recover supported game errors; task failure counts remain unchanged."""
+        if not IS_MACINTOSH or not self.config.Error_HandleError:
+            return False
+        device = self.device
+        if not device.is_bluestacks_air:
+            return False
+
+        from module.device.platform.bluestacks_air import restart_bluestacks_air
+        if not restart_bluestacks_air(device.adb_binary, device.serial, device.package):
+            logger.critical('BlueStacks Air recovery failed; request human takeover')
+            exit(1)
+        device.release_resource()
+        del_cached_property(self, 'device')
+        self.config.task_call('Restart')
+        return True
 
     def save_error_log(self):
         """
@@ -463,18 +510,20 @@ class AzurLaneAutoScript:
         from module.daemon.game_manager import GameManager
         GameManager(config=self.config, device=self.device, task="GameManager").run()
 
-    def wait_until(self, future):
+    def wait_until(self, future, watch_started=False):
         """
         Wait until a specific time.
 
         Args:
             future (datetime):
+            watch_started (bool): Preserve a watcher started before emulator shutdown.
 
         Returns:
             bool: True if wait finished, False if config changed.
         """
         future = future + timedelta(seconds=1)
-        self.config.start_watching()
+        if not watch_started:
+            self.config.start_watching()
         while 1:
             if datetime.now() > future:
                 return True
@@ -489,13 +538,80 @@ class AzurLaneAutoScript:
             if self.config.should_reload():
                 return False
 
+    def check_stop_event(self):
+        if self.stop_event is not None and self.stop_event.is_set():
+            logger.info(f'[{self.config_name}] exited. Reason: Update')
+            raise SystemExit(0)
+
+    def emulator_lifecycle_enabled(self):
+        """Validate the host instance before allowing automatic launch or quit."""
+        if self.config.Optimization_WhenTaskQueueEmpty != 'close_emulator':
+            return False
+        from module.device.connection_attr import ConnectionAttr
+        from module.device.platform.bluestacks_air import is_bluestacks_air_serial
+        serial = ConnectionAttr.revise_serial(str(self.config.Emulator_Serial))
+        if not IS_MACINTOSH or not is_bluestacks_air_serial(serial):
+            logger.critical('Quit Emulator requires macOS BlueStacks Air and its default instance serial')
+            raise RequestHumanTakeover
+        return True
+
+    def close_emulator_during_wait(self):
+        """Quit without creating a Device (which would connect to the emulator)."""
+        from module.device.platform.bluestacks_air import stop_bluestacks_air
+        device = self.__dict__.get('device')
+        if device is not None:
+            device.release_during_wait()
+            device.release_resource()
+            del_cached_property(self, 'device')
+        if not stop_bluestacks_air():
+            logger.critical('BlueStacks Air could not be stopped; request human takeover')
+            raise RequestHumanTakeover
+        self._emulator_login_required = True
+
+    def ensure_emulator_for_task(self):
+        """Wait for Android before connecting; return whether game login is needed."""
+        from module.device.connection_attr import ConnectionAttr
+        from module.device.platform.bluestacks_air import ensure_bluestacks_air_running
+        connection = object.__new__(ConnectionAttr)
+        serial = ConnectionAttr.revise_serial(str(self.config.Emulator_Serial))
+        self.check_stop_event()
+        ready, started = ensure_bluestacks_air_running(
+            connection.adb_binary, serial, self.config.Emulator_PackageName,
+            stop_event=self.stop_event)
+        self.check_stop_event()
+        if not ready:
+            logger.critical('BlueStacks Air did not become ready; request human takeover')
+            raise RequestHumanTakeover
+        if started:
+            device = self.__dict__.get('device')
+            if device is not None:
+                device.release_resource()
+                del_cached_property(self, 'device')
+        login_required = started or self._emulator_login_required
+        if login_required:
+            self.is_first_task = False
+            self._emulator_login_required = False
+        return login_required
+
     def get_next_task(self):
         """
         Returns:
             str: Name of the next task.
         """
         while 1:
-            task = self.config.get_next()
+            self.check_stop_event()
+            manage_emulator = self.emulator_lifecycle_enabled()
+            task = self.config.get_next(allow_empty=True) if manage_emulator else self.config.get_next()
+            if task is None:
+                from module.base.resource import release_resources
+                self.config.start_watching()
+                self.close_emulator_during_wait()
+                release_resources()
+                # Keep the scheduler alive with no enabled tasks. The existing
+                # watcher notices configuration edits and stop requests.
+                self.wait_until(datetime.now() + timedelta(seconds=60), watch_started=True)
+                del_cached_property(self, 'config')
+                continue
             self.config.task = task
             self.config.bind(task)
 
@@ -507,7 +623,17 @@ class AzurLaneAutoScript:
                 logger.info(f'Wait until {task.next_run} for task `{task.command}`')
                 self.is_first_task = False
                 method = self.config.Optimization_WhenTaskQueueEmpty
-                if method == 'close_game':
+                if method == 'close_emulator':
+                    logger.info('Quit emulator during wait')
+                    self.config.start_watching()
+                    self.close_emulator_during_wait()
+                    release_resources()
+                    self.wait_until(task.next_run, watch_started=True)
+                    # Re-read the queue before starting anything: tasks may
+                    # have been disabled or rescheduled during the wait.
+                    del_cached_property(self, 'config')
+                    continue
+                elif method == 'close_game':
                     logger.info('Close game during wait')
                     self.device.app_stop()
                     release_resources()
@@ -541,6 +667,12 @@ class AzurLaneAutoScript:
                     if not self.wait_until(task.next_run):
                         del_cached_property(self, 'config')
                         continue
+            if manage_emulator and self.ensure_emulator_for_task():
+                if task.command != 'Restart':
+                    self.config.task_call('Restart')
+                    del_cached_property(self, 'config')
+                    continue
+            self.check_stop_event()
             break
 
         AzurLaneConfig.is_hoarding_task = False

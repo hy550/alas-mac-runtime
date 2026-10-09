@@ -131,10 +131,10 @@ class OcrYuv(Ocr):
             np.ndarray: Shape (width, height)
         """
         y = rgb2luma(image)
-        letter_y = (np.ones(y.shape) * self.letter_y).astype(np.uint8)
-        diff = cv2.absdiff(y, letter_y)
-        diff = cv2.multiply(diff, 255.0 / self.threshold)
-        return diff
+        # rgb2luma owns its buffer, so reuse it without changing the screenshot.
+        cv2.absdiff(y, int(self.letter_y), dst=y)
+        cv2.multiply(y, 255.0 / self.threshold, dst=y)
+        return y
 
 
 class Digit(Ocr):

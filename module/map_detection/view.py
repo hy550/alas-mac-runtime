@@ -54,7 +54,8 @@ class View(MapDetector):
         Args:
             image:
         """
-        image = self._image_clear_ui(np.array(image))
+        # Masking allocates its own output; avoid copying ndarray screenshots twice.
+        image = self._image_clear_ui(np.asarray(image))
         self.image = image
         super().load(image)
 

@@ -126,6 +126,7 @@ class TaskHandler:
         self._thread: threading.Thread = None
         self._alive = False
         self._lock = threading.Lock()
+        self._wake_event = threading.Event()
 
     def add(self, func, delay: float, pending_delete: bool = False) -> None:
         """
@@ -149,12 +150,14 @@ class TaskHandler:
         logger.info(f"Add task {task}")
         with self._lock:
             self.tasks.append(task)
+            self._wake_event.set()
         if pending_delete:
             self.pending_remove_tasks.append(task)
 
     def _remove_task(self, task: Task) -> None:
         if task in self.tasks:
             self.tasks.remove(task)
+            self._wake_event.set()
             logger.info(f"Task {task} removed.")
         else:
             logger.warning(
@@ -201,11 +204,20 @@ class TaskHandler:
         """
         self._alive = True
         while self._alive:
-            if self.tasks:
-                with self._lock:
+            with self._lock:
+                if not self._alive:
+                    break
+                # Clear before reading the deadline, under the same lock used
+                # by add/remove, so their notifications cannot be lost.
+                self._wake_event.clear()
+                if self.tasks:
                     self.tasks.sort(key=operator.attrgetter("next_run"))
                     task = self.tasks[0]
-                if task.next_run < time.time():
+                else:
+                    task = None
+            if task is not None:
+                now = time.time()
+                if task.next_run < now:
                     start_time = time.time()
                     try:
                         self._task = task
@@ -223,9 +235,11 @@ class TaskHandler:
                         for task in self.tasks:
                             task.next_run += end_time - start_time
                 else:
-                    time.sleep(0.05)
+                    # Recheck wall-clock deadlines at least once a second in
+                    # case the system clock changes while we are waiting.
+                    self._wake_event.wait(min(task.next_run - now, 1.0))
             else:
-                time.sleep(0.5)
+                self._wake_event.wait(1.0)
         logger.info("End of task handler loop")
 
     def _get_thread(self) -> threading.Thread:
@@ -245,7 +259,9 @@ class TaskHandler:
 
     def stop(self) -> None:
         self.remove_pending_task()
-        self._alive = False
+        with self._lock:
+            self._alive = False
+            self._wake_event.set()
         self._thread.join(timeout=2)
         if not self._thread.is_alive():
             logger.info("Finish task handler")

@@ -560,10 +560,11 @@
     },
     "WhenTaskQueueEmpty": {
       "name": "当任务队列清空后",
-      "help": "无任务时关闭游戏，能在收菜期间降低 CPU 占用",
+      "help": "选择没有待执行任务时的操作。「退出模拟器」仅支持 macOS 上的 BlueStacks Air：空闲时退出模拟器，定时任务到达执行时间时自动启动模拟器，ALAS 始终保持运行。",
       "stay_there": "停在原处",
       "goto_main": "前往主界面",
-      "close_game": "关闭游戏"
+      "close_game": "关闭游戏",
+      "close_emulator": "退出模拟器"
     }
   },
   "DropRecord": {

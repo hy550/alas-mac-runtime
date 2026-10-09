@@ -869,6 +869,12 @@ class Connection(ConnectionAttr):
         return True
 
     def release_resource(self):
+        # These cached dispatchers/controllers refer back to the Device. Break
+        # the cycles so discarded devices release screenshots without waiting
+        # for a full GC; a reconnect can rebuild each cache on demand.
+        del_cached_property(self, 'screenshot_methods')
+        del_cached_property(self, 'click_methods')
+        del_cached_property(self, '_scrcpy_control')
         del_cached_property(self, 'hermit_session')
         del_cached_property(self, 'droidcast_session')
         del_cached_property(self, '_minitouch_builder')

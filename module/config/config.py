@@ -233,10 +233,14 @@ class AzurLaneConfig(ConfigUpdater, ManualConfig, GeneratedConfig, ConfigWatcher
         self.pending_task = pending
         self.waiting_task = waiting
 
-    def get_next(self):
+    def get_next(self, allow_empty=False):
         """
+        Args:
+            allow_empty (bool): Return None if all tasks are disabled, so a
+                scheduler that supports idle waiting can watch for changes.
+
         Returns:
-            Function: Command to run
+            Function | None: Command to run, or an explicitly allowed empty queue.
         """
         self.get_next_task()
 
@@ -256,6 +260,9 @@ class AzurLaneConfig(ConfigUpdater, ManualConfig, GeneratedConfig, ConfigWatcher
             logger.attr("Task", task)
             return task
         else:
+            if allow_empty:
+                logger.info("No task enabled; waiting for configuration changes")
+                return None
             logger.critical("No task waiting or pending")
             logger.critical("Please enable at least one task")
             raise RequestHumanTakeover

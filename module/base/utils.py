@@ -772,8 +772,7 @@ def rgb2luma(image):
         np.ndarray: Shape (height, width)
     """
     image = cv2.cvtColor(image, cv2.COLOR_RGB2YUV)
-    luma, _, _ = cv2.split(image)
-    return luma
+    return cv2.extractChannel(image, 0)
 
 
 def get_color(image, area):
