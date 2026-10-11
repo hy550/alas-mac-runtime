@@ -543,6 +543,9 @@ class AzurLaneAutoScript:
             logger.info(f'[{self.config_name}] exited. Reason: Update')
             raise SystemExit(0)
 
+    def uses_mumu_lifecycle(self):
+        return IS_MACINTOSH and getattr(self.config, 'EmulatorInfo_Emulator', 'auto') == 'MuMuPlayer'
+
     def emulator_lifecycle_enabled(self):
         """Validate the host instance before allowing automatic launch or quit."""
         if self.config.Optimization_WhenTaskQueueEmpty != 'close_emulator':
@@ -550,8 +553,16 @@ class AzurLaneAutoScript:
         from module.device.connection_attr import ConnectionAttr
         from module.device.platform.bluestacks_air import is_bluestacks_air_serial
         serial = ConnectionAttr.revise_serial(str(self.config.Emulator_Serial))
-        if not IS_MACINTOSH or not is_bluestacks_air_serial(serial):
-            logger.critical('Quit Emulator requires macOS BlueStacks Air and its default instance serial')
+        from module.device.platform.mumu_pro import is_mumu_pro_serial
+        if self.uses_mumu_lifecycle():
+            from module.device.platform.mumu_pro import current_mumu_serial
+            try:
+                serial = current_mumu_serial(serial)
+            except (OSError, ValueError, KeyError):
+                raise RequestHumanTakeover
+        valid = is_mumu_pro_serial(serial) if self.uses_mumu_lifecycle() else is_bluestacks_air_serial(serial)
+        if not IS_MACINTOSH or not valid:
+            logger.critical('Quit Emulator requires a supported macOS emulator and its single configured instance')
             raise RequestHumanTakeover
         return True
 
@@ -563,8 +574,12 @@ class AzurLaneAutoScript:
             device.release_during_wait()
             device.release_resource()
             del_cached_property(self, 'device')
-        if not stop_bluestacks_air():
-            logger.critical('BlueStacks Air could not be stopped; request human takeover')
+        stop = stop_bluestacks_air
+        if self.uses_mumu_lifecycle():
+            from module.device.platform.mumu_pro import stop_mumu_pro
+            stop = stop_mumu_pro
+        if not stop():
+            logger.critical('Emulator could not be stopped; request human takeover')
             raise RequestHumanTakeover
         self._emulator_login_required = True
 
@@ -575,14 +590,26 @@ class AzurLaneAutoScript:
         connection = object.__new__(ConnectionAttr)
         serial = ConnectionAttr.revise_serial(str(self.config.Emulator_Serial))
         self.check_stop_event()
-        ready, started = ensure_bluestacks_air_running(
+        ensure = ensure_bluestacks_air_running
+        if self.uses_mumu_lifecycle():
+            from module.device.platform.mumu_pro import ensure_mumu_pro_running
+            ensure = ensure_mumu_pro_running
+        ready, started = ensure(
             connection.adb_binary, serial, self.config.Emulator_PackageName,
             stop_event=self.stop_event)
         self.check_stop_event()
         if not ready:
-            logger.critical('BlueStacks Air did not become ready; request human takeover')
+            logger.critical('Emulator did not become ready; request human takeover')
             raise RequestHumanTakeover
-        if started:
+        serial_changed = False
+        if self.uses_mumu_lifecycle():
+            from module.device.platform.mumu_pro import current_mumu_serial
+            active_serial = current_mumu_serial(serial)
+            serial_changed = active_serial != self.config.Emulator_Serial
+            if serial_changed:
+                self.config.Emulator_Serial = active_serial
+                logger.info(f'MuMu current Android address: {active_serial}')
+        if started or serial_changed:
             device = self.__dict__.get('device')
             if device is not None:
                 device.release_resource()

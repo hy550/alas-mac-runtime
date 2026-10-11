@@ -560,7 +560,7 @@
     },
     "WhenTaskQueueEmpty": {
       "name": "When Task Queue is Empty",
-      "help": "Choose what happens when no tasks are pending. Quit Emulator supports BlueStacks Air on macOS only: ALAS stays running, quits the emulator while idle, and launches it when scheduled tasks are due.",
+      "help": "When idle, ALAS can close BlueStacks Air on macOS or a single MuMu Pro instance (experimental). Select MuMuPlayer in emulator settings for MuMu. MuMu startup uses UI automation: keep the Mac awake and unlocked and allow Accessibility access. ALAS stays running and reopens Android before due tasks.",
       "stay_there": "Stay There",
       "goto_main": "Goto Main Page",
       "close_game": "Close Game",

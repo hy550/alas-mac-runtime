@@ -560,7 +560,7 @@
     },
     "WhenTaskQueueEmpty": {
       "name": "Optimization.WhenTaskQueueEmpty.name",
-      "help": "実行待ちのタスクがないときの動作を選択します。「エミュレーターを終了」は macOS 版 BlueStacks Air のみ対応しています。待機中はエミュレーターを終了し、予約タスクの実行時刻になると自動で起動します。ALAS は動作を続けます。",
+      "help": "ALAS は待機中に macOS 版 BlueStacks Air または単一の MuMu Pro インスタンス（実験的）を終了できます。MuMu は種類に MuMuPlayer を選択してください。UI 操作で起動するため、アクセシビリティを許可し、Mac を起動・ロック解除した状態に保ってください。タスクの前に Android を起動します。",
       "stay_there": "stay_there",
       "goto_main": "goto_main",
       "close_game": "close_game",

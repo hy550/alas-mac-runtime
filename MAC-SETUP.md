@@ -1,5 +1,29 @@
 # ALAS on this Mac
 
+## Experimental MuMu Pro 1.4.11 lifecycle (2026-10-10)
+
+Select emulator type `MuMuPlayer` and idle action `Quit Emulator` for a
+single MuMu Pro Android instance on macOS. The existing BlueStacks support
+remains available when MuMuPlayer is not selected. ALAS stays running, closes
+the MuMu Android instance during idle time, then opens the manager and presses
+its Start Android Device control before a task becomes due. The lightweight
+MuMu manager may remain open; the Android instance is the part shut down.
+
+This requires an awake, unlocked graphical session and Accessibility permission
+for the launcher/script runner. macOS may also require Automation permission
+for System Events and MuMu. A launch from Terminal can have different permission
+attribution from a launch through ChatGPT. Unexpected dialogs, a changed UI,
+multiple instances, or missing permission stop startup with an error. Android
+and the configured game package must become ready within 180 seconds; quitting
+has a 30-second limit and never force-kills processes. Stop cancels polling;
+an already executing UI/ADB command finishes within its command timeout.
+
+The current adapter recognizes the single `0` instance in MuMu host settings
+and local ADB ports. Because MuMu can change ports on every launch, ALAS reads
+the current port from MuMu host settings, waits on that address, and saves it
+to the profile before initializing the device. It uses the installed `/Applications/MuMuPlayer.app`.
+To disable it, select `Close Game` as the idle action and start MuMu manually.
+
 ## Preserving Mac fixes when updating (2026-10-09)
 
 The active installation is `/Users/yuhua/Downloads/alas` on local branch

@@ -560,7 +560,7 @@
     },
     "WhenTaskQueueEmpty": {
       "name": "当任务队列清空后",
-      "help": "选择没有待执行任务时的操作。「退出模拟器」仅支持 macOS 上的 BlueStacks Air：空闲时退出模拟器，定时任务到达执行时间时自动启动模拟器，ALAS 始终保持运行。",
+      "help": "空闲时 ALAS 可关闭 macOS 上的 BlueStacks Air 或单实例 MuMu Pro（实验性）。MuMu 请在模拟器类型中选择 MuMuPlayer。MuMu 自动启动使用界面控制，需允许辅助功能权限并保持 Mac 唤醒且解锁。ALAS 保持运行，任务到时先启动安卓设备。",
       "stay_there": "停在原处",
       "goto_main": "前往主界面",
       "close_game": "关闭游戏",
