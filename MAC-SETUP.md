@@ -1,5 +1,29 @@
 # ALAS on this Mac
 
+## Upstream update (2026-10-15)
+
+Current checkout: `/Users/yuhua/Downloads/alas2/alas`, branch `mac-local`.
+Official upstream changes through `56e6ce0b` are merged in `f8ca212`.
+This includes the temporary minigame skip for the October 15 game-client bug,
+the English research reward fix, and shared asset cleanup. No dependency or
+additional macOS adapter changes were needed. Existing MuMu/BlueStacks lifecycle,
+Mac awake/desktop waiting, CPU limits, native ARM environment, and settings
+are retained. Earlier paths and installed revisions below are historical.
+
+Offline validation: 1,413 tests passed before and after the merge; all 7,184
+generated button file references exist; native device/web imports, XML, numeric
+OCR using the model's documented Impact font, and dependency consistency passed.
+The generated OpenCV Hershey-font OCR probe read 12345 as 12545; that probe is
+outside the model's documented fonts. Full gameplay is not established by these
+checks. The existing MXNet model-version and SciPy deprecation warnings remain.
+
+Tag `mac-before-update-2026-10-15` preserves the pre-update source including
+previously uncommitted awake/desktop changes. The update backup under
+`.local/update-backups/2026-10-15/` contains settings, original source changes,
+and verification results; the runtime environment was not replaced.
+To undo only this upstream merge, stop ALAS, run `git revert -m 1 f8ca212`,
+then run `Start ALAS.command`. Keep automatic dependency replacement disabled.
+
 ## Experimental MuMu Pro 1.4.11 lifecycle (2026-10-10)
 
 Select emulator type `MuMuPlayer` and idle action `Quit Emulator` for a
