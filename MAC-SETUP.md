@@ -159,3 +159,21 @@ The exit-confirmation fallback was verified live the same evening: the normal qu
 The project-local Python environment survived the reinstall. The replacement BlueStacks instance reports Android 13 (SDK 33), which this ALAS revision excludes from DroidCast selection. Automatic screenshot selection failed while its Android automation helpers were missing. Restored atx-agent, minitouch, and the UIAutomator helper packages from the existing local cache. Set the screenshot method to ADB and retained minitouch controls. Verified 1280×720 capture and the minitouch connection on the new instance.
 
 The pre-repair settings are saved at `.local/alas-before-reinstall-repair-2026-09-27.json`. Continue using `Start ALAS.command`, then Start in the web interface. The Python runtime is bundled in `.local/env`; missing Apple command-line developer tools do not prevent this launcher from running. Full gameplay is separate from the connection and startup checks.
+
+## macOS idle sleep and MuMu desktop waiting (2026-10-11)
+
+The ALAS scheduler now holds a `caffeinate -i` assertion while running, including
+idle task waits. It releases the assertion when the scheduler exits; the guard
+also follows the worker PID so a killed worker cannot leave it behind. This
+prevents automatic system idle sleep, without changing system settings or
+preventing an explicit Sleep, logout, or screen lock.
+
+Before launching MuMu, ALAS waits for the current user's console session to be
+unlocked and the display awake. Time spent waiting does not consume the startup
+timeout, and Stop cancels the wait. If the desktop becomes unavailable during
+the Start-button search, ALAS pauses that search too. An already running emulator
+can continue through ADB without desktop interaction. Permission errors and a
+missing Start button on an available desktop still report a startup failure.
+
+After updating these files, stop and restart the ALAS server to load the change.
+Click Start in the web interface to run the scheduler and activate the guard.

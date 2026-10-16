@@ -6,6 +6,7 @@ from pathlib import Path
 
 import psutil
 from module.logger import logger
+from module.device.platform.mac_awake import desktop_available as _desktop_available
 
 MANAGER_ID = 'com.netease.mumu.nemux'
 EMULATOR_ID = MANAGER_ID + '.emulator'
@@ -68,6 +69,25 @@ def _check_cancelled(stop_event):
         raise StartCancelled
 
 
+def _wait_for_desktop(stop_event=None):
+    """Pause without a boot deadline; Stop remains responsive while locked."""
+    start = time.monotonic()
+    waiting = False
+    while True:
+        _check_cancelled(stop_event)
+        if _desktop_available():
+            if waiting:
+                logger.info('Desktop available; resuming MuMu startup')
+            return time.monotonic() - start
+        if not waiting:
+            logger.info('Waiting for an awake, unlocked desktop before starting MuMu; Stop cancels this wait')
+            waiting = True
+        if stop_event is None:
+            time.sleep(2)
+        else:
+            stop_event.wait(2)
+
+
 def _start_ui(deadline, stop_event=None):
     _check_cancelled(stop_event)
     _run(['/usr/bin/open', '-b', MANAGER_ID], deadline)
@@ -96,12 +116,21 @@ def _start_ui(deadline, stop_event=None):
         end tell
     end tell
     end timeout'''
+    paused = 0.0
     ui_deadline = min(deadline, time.monotonic() + 20)
     while time.monotonic() < ui_deadline:
         _check_cancelled(stop_event)
-        result = _run(['/usr/bin/osascript', '-e', script], min(ui_deadline, time.monotonic() + 4))
+        delay = _wait_for_desktop(stop_event)
+        paused += delay
+        ui_deadline += delay
+        try:
+            result = _run(['/usr/bin/osascript', '-e', script], min(ui_deadline, time.monotonic() + 4))
+        except subprocess.SubprocessError:
+            if not _desktop_available():
+                continue
+            raise
         if result == 'started':
-            return
+            return paused
         _check_cancelled(stop_event)
         if stop_event is None:
             time.sleep(0.5)
@@ -134,8 +163,10 @@ def ensure_mumu_pro_running(adb_binary, serial, package, boot_timeout=180, stop_
             return False, False
         if not _running():
             _check_cancelled(stop_event)
+            deadline += _wait_for_desktop(stop_event)
+            _check_cancelled(stop_event)
             logger.info('Starting MuMu Pro through its experimental UI control')
-            _start_ui(deadline, stop_event)
+            deadline += _start_ui(deadline, stop_event) or 0
             started = True
         while not cancelled() and time.monotonic() < deadline:
             serial = current_mumu_serial(serial)

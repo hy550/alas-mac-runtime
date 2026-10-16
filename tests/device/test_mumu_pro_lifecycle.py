@@ -12,6 +12,9 @@ from module.device.platform import mumu_pro as m
 
 class MuMuLifecycleTest(unittest.TestCase):
     def setUp(self):
+        desktop = patch.object(m, '_desktop_available', return_value=True)
+        desktop.start()
+        self.addCleanup(desktop.stop)
         port = patch.object(m, 'current_mumu_serial', side_effect=lambda serial: serial)
         port.start()
         self.addCleanup(port.stop)
@@ -30,12 +33,12 @@ class MuMuLifecycleTest(unittest.TestCase):
             self.assertFalse(m.is_mumu_pro_serial('127.0.0.1:5555', root))
 
     def test_running_android_is_reused_without_ui(self):
-        with patch.object(m, '_running', return_value=True), patch.object(m, '_run', return_value='1'), patch.object(m, '_ready', return_value=True), patch.object(m, '_start_ui') as start:
+        with patch.object(m, '_running', return_value=True), patch.object(m, '_run', return_value='1'), patch.object(m, '_ready', return_value=True), patch.object(m, '_start_ui', return_value=0) as start:
             self.assertEqual(m.ensure_mumu_pro_running('adb', '127.0.0.1:5555', 'game'), (True, False))
             start.assert_not_called()
 
     def test_closed_instance_launches_once_and_waits_for_android(self):
-        with patch.object(m, '_running', return_value=False), patch.object(m, '_start_ui') as start, patch.object(m, '_ready', side_effect=[False, True]), patch.object(m.time, 'sleep'):
+        with patch.object(m, '_running', return_value=False), patch.object(m, '_start_ui', return_value=0) as start, patch.object(m, '_ready', side_effect=[False, True]), patch.object(m.time, 'sleep'):
             self.assertEqual(m.ensure_mumu_pro_running('adb', '127.0.0.1:5555', 'game'), (True, True))
             start.assert_called_once()
 
@@ -45,7 +48,7 @@ class MuMuLifecycleTest(unittest.TestCase):
 
     def test_cancelled_start_never_opens_ui(self):
         event = threading.Event(); event.set()
-        with patch.object(m, '_start_ui') as start:
+        with patch.object(m, '_start_ui', return_value=0) as start:
             self.assertEqual(m.ensure_mumu_pro_running('adb', 'serial', 'game', stop_event=event), (False, False))
             start.assert_not_called()
 
@@ -82,7 +85,7 @@ class MuMuLifecycleTest(unittest.TestCase):
         def running():
             event.set()
             return False
-        with patch.object(m, '_running', side_effect=running), patch.object(m, '_start_ui') as start:
+        with patch.object(m, '_running', side_effect=running), patch.object(m, '_start_ui', return_value=0) as start:
             self.assertEqual(m.ensure_mumu_pro_running('adb', 'serial', 'game', stop_event=event), (False, False))
             start.assert_not_called()
 

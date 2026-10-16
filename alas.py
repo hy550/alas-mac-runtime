@@ -706,6 +706,13 @@ class AzurLaneAutoScript:
         return task.command
 
     def loop(self):
+        if IS_MACINTOSH:
+            from module.device.platform.mac_awake import keep_awake
+            with keep_awake():
+                return self._scheduler_loop()
+        return self._scheduler_loop()
+
+    def _scheduler_loop(self):
         logger.set_file_logger(self.config_name)
         logger.info(f'Start scheduler loop: {self.config_name}')
 
