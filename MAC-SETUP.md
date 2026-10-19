@@ -1,5 +1,24 @@
 # ALAS on this Mac
 
+## Upstream update (2026-10-19)
+
+Current checkout: `/Users/yuhua/Downloads/alas2/alas`, branch `mac-local`.
+Merged 13 official commits through `44f8f44a` in merge commit `0136dda`.
+Updates cover fleet selection under info bars, shop amount controls, war archive
+scrolling, island loading/OCR, combat UI detection, and Taiwan private quarters.
+No dependency or macOS adapter changes were needed. Existing MuMu/BlueStacks
+lifecycle, awake/desktop waiting, native ARM environment, and CPU limits remain.
+
+Validation: 1,413 tests passed before and after the merge; all 7,192 generated
+asset references exist; changed Python compiles, device/web and updated-module
+imports, native XML and numeric OCR passed; pip reports no broken requirements.
+Full gameplay remains separate from these offline checks.
+
+Pre-update source tag: `mac-before-update-2026-10-19` (476e0bf3).
+Settings backup and validation logs: `.local/update-backups/2026-10-19/`.
+To undo only this update, stop ALAS, run `git revert -m 1 0136dda`, and start
+ALAS again. Keep the bundled Mac dependencies and automatic installer settings.
+
 ## Upstream update (2026-10-15)
 
 Current checkout: `/Users/yuhua/Downloads/alas2/alas`, branch `mac-local`.
