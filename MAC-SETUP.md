@@ -1,5 +1,23 @@
 # ALAS on this Mac
 
+## Upstream update (2026-10-20)
+
+Current checkout: `/Users/yuhua/Downloads/alas2/alas`, branch `mac-local`.
+Merged three official commits through `2fc8c1ca` in merge `6c8467f`.
+The update cleans island-shop product-name OCR noise and retries only when
+no products are recognized, retaining slot positions for unrecognized items.
+No dependency or macOS adapter changes were required.
+
+Validation: baseline 1,413 tests; merged 1,426 tests passed, including 13 new
+upstream OCR cases. Native imports, XML and numeric OCR passed, all 7,192
+generated asset references exist, changed Python compiles, and pip check passes.
+The existing runtime/model warning remains; offline checks do not prove gameplay.
+
+Pre-update tag: `mac-before-update-2026-10-20` (`6394a75b`).
+Settings backup and validation: `.local/update-backups/2026-10-20/`.
+Rollback this update: stop ALAS, run `git revert -m 1 6c8467f`, then start ALAS.
+Keep the Mac environment and local lifecycle/awake changes intact.
+
 ## Upstream update (2026-10-19)
 
 Current checkout: `/Users/yuhua/Downloads/alas2/alas`, branch `mac-local`.
