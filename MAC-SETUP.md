@@ -1,5 +1,33 @@
 # ALAS on this Mac
 
+## Memory and reliability changes (2026-10-21)
+
+Three commits on `mac-local` after `c1332642`:
+
+- `46efeda8` The scheduler worker restarts itself once a day. When it has
+  lived past 04:30 and is waiting with the emulator closed, it exits with code
+  75 and the web process starts a fresh worker, which returns allocator and
+  MXNet/OpenCV memory to macOS. The separate `multiprocessing.Manager` process
+  is gone; log queues are plain multiprocessing queues, one per worker start.
+  Running schedulers are listed in `config/runningalas`.
+- `fcc84923` `gui.py` restarts the web server if it exits unexpectedly
+  (10 s, 30 s, 60 s, 120 s, 300 s back-off, at most 5 times per hour), stops
+  orphaned workers first, and resumes the schedulers in `config/runningalas`.
+  Stop still stops everything; a fresh Start clears `config/runningalas`.
+- `4fee3843` The web log stops rendering while its browser tab is hidden and
+  redraws in full when the tab is shown again.
+
+`TaskHoardingDuration` in `config/alas.json` was raised from 5 to 15 minutes
+(settings file, not tracked by git). A luma pre-check for `Button.match` was
+tried and not kept: on 60 saved screenshots it changed 16 of about 3 million
+match results. Button images were already cropped on load, so no asset cache
+change was needed.
+
+Validation: 1,449 tests passed (1,426 before, plus new tests for worker
+restart, watchdog and hidden-tab log). The running server picks these up only
+after Stop ALAS and Start ALAS. To undo one change, stop ALAS and
+`git revert <commit>`.
+
 ## Upstream update (2026-10-20)
 
 Current checkout: `/Users/yuhua/Downloads/alas2/alas`, branch `mac-local`.
