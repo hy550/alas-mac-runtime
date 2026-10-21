@@ -1,3 +1,4 @@
+import os
 import threading
 from multiprocessing import Event, Process
 
@@ -85,25 +86,156 @@ def func(ev: threading.Event):
         uvicorn.run("module.webui.app:app", host=host, port=port, factory=True)
 
 
+RESTART_BACKOFF = (10, 30, 60, 120, 300)
+RESTART_LIMIT = 5
+RESTART_WINDOW = 3600
+STOP_TIMEOUT = 20
+
+
+def resume_running_alas(running="./config/runningalas", reload="./config/reloadalas"):
+    """
+    Copy config names whose scheduler was running into reloadalas,
+    so ProcessManager.restart_processes() resumes them after a restart.
+    """
+    try:
+        with open(running, mode="r") as f:
+            names = [line.strip() for line in f.readlines() if line.strip()]
+    except FileNotFoundError:
+        return []
+    if not names:
+        return []
+    with open(reload, mode="a") as f:
+        for name in names:
+            f.write(name + "\n")
+    logger.info(f"Resume alas after restart: {names}")
+    return names
+
+
+def clear_running_alas(running="./config/runningalas"):
+    """
+    runningalas may be stale after a normal stop (web server killed without cleanup),
+    so it's removed on a fresh launch and only trusted on a watchdog restart.
+    """
+    try:
+        os.remove(running)
+    except FileNotFoundError:
+        pass
+
+
+def get_descendants(pid):
+    """
+    Returns:
+        list[psutil.Process]: Alive descendants of pid, empty if unavailable.
+    """
+    try:
+        import psutil
+        return psutil.Process(pid).children(recursive=True)
+    except Exception:
+        return []
+
+
+def kill_orphans(processes):
+    """
+    Scheduler workers of a dead web server are orphaned and still hold the emulator,
+    stop them before resuming, or the same config would run twice.
+    """
+    try:
+        import psutil
+    except ImportError:
+        return
+    alive = []
+    for proc in processes:
+        try:
+            if proc.is_running():
+                logger.warning(f"Stop orphan process {proc.pid}")
+                proc.terminate()
+                alive.append(proc)
+        except psutil.Error:
+            pass
+    _, alive = psutil.wait_procs(alive, timeout=STOP_TIMEOUT)
+    for proc in alive:
+        try:
+            proc.kill()
+        except psutil.Error:
+            pass
+
+
+def run_with_reload():
+    import signal
+    import time
+
+    state = {"should_exit": False}
+    restarts = []
+
+    def stop_process(process):
+        if process is None or not process.is_alive():
+            return
+        process.terminate()
+        process.join(STOP_TIMEOUT)
+        if process.is_alive():
+            process.kill()
+            process.join(5)
+
+    def on_sigterm(signum, frame):
+        logger.info("Received SIGTERM, stopping web server")
+        state["should_exit"] = True
+
+    signal.signal(signal.SIGTERM, on_sigterm)
+    clear_running_alas()
+
+    while not state["should_exit"]:
+        event = Event()
+        process = Process(target=func, args=(event,))
+        process.start()
+        unexpected = False
+        descendants = []
+        while not state["should_exit"]:
+            try:
+                b = event.wait(1)
+            except KeyboardInterrupt:
+                state["should_exit"] = True
+                break
+            if b:
+                process.kill()
+                break
+            elif process.is_alive():
+                descendants = get_descendants(process.pid) or descendants
+                continue
+            else:
+                unexpected = True
+                break
+
+        if state["should_exit"]:
+            stop_process(process)
+            break
+        if not unexpected:
+            continue
+
+        # Web server exited without a restart request and without being asked to stop
+        logger.warning(f"Web server exited unexpectedly, exitcode={process.exitcode}")
+        kill_orphans(descendants)
+        now = time.time()
+        restarts = [t for t in restarts if now - t < RESTART_WINDOW]
+        if len(restarts) >= RESTART_LIMIT:
+            logger.critical(
+                f"Web server restarted {len(restarts)} times within {RESTART_WINDOW}s, give up")
+            break
+        backoff = RESTART_BACKOFF[min(len(restarts), len(RESTART_BACKOFF) - 1)]
+        logger.info(f"Restart web server in {backoff}s")
+        deadline = time.time() + backoff
+        try:
+            while not state["should_exit"] and time.time() < deadline:
+                time.sleep(min(1, max(deadline - time.time(), 0)))
+        except KeyboardInterrupt:
+            state["should_exit"] = True
+        if state["should_exit"]:
+            break
+        restarts.append(time.time())
+        resume_running_alas()
+
+
 if __name__ == "__main__":
     if State.deploy_config.EnableReload:
-        should_exit = False
-        while not should_exit:
-            event = Event()
-            process = Process(target=func, args=(event,))
-            process.start()
-            while not should_exit:
-                try:
-                    b = event.wait(1)
-                except KeyboardInterrupt:
-                    should_exit = True
-                    break
-                if b:
-                    process.kill()
-                    break
-                elif process.is_alive():
-                    continue
-                else:
-                    should_exit = True
+        run_with_reload()
     else:
         func(None)
