@@ -5,7 +5,7 @@ import string
 from typing import Any, Callable, Dict, Generator, List, Optional, TYPE_CHECKING, Union
 
 from pywebio.exceptions import SessionException
-from pywebio.io_ctrl import Output
+from pywebio.io_ctrl import Output, output_register_callback
 from pywebio.output import *
 from pywebio.session import eval_js, local, run_js
 from rich.console import ConsoleRenderable
@@ -190,6 +190,10 @@ class RichLog:
         yield
         try:
             while True:
+                # Nothing is rendered or sent while the tab is hidden; the
+                # full reset+redraw below catches up once it is visible.
+                while log_tab_hidden():
+                    yield
                 last_idx = len(pm.renderables)
                 html = "".join(map(self.render, pm.renderables[:]))
                 self.reset()
@@ -197,6 +201,8 @@ class RichLog:
                 counter = last_idx
                 while counter < pm.renderables_max_length * 2:
                     yield
+                    if log_tab_hidden():
+                        break
                     idx = len(pm.renderables)
                     if idx < last_idx:
                         last_idx -= pm.renderables_reduce_length
@@ -207,6 +213,51 @@ class RichLog:
                         last_idx = idx
         except SessionException:
             pass
+
+
+_LOG_VISIBILITY_KEY = "_alas_log_visibility"
+
+
+def log_tab_hidden() -> bool:
+    """
+    True only when the browser has reported that the tab is hidden.
+
+    A document `visibilitychange` listener is installed once per session and
+    reports through a single registered callback (PyWebIO keeps callbacks
+    until the session closes, so never register per tick). Unknown
+    visibility, or any failure to set this up, counts as visible.
+    """
+    try:
+        state = getattr(local, _LOG_VISIBILITY_KEY, None)
+    except Exception:
+        return False
+    if state is None:
+        state = {"hidden": False}
+        try:
+            setattr(local, _LOG_VISIBILITY_KEY, state)
+        except Exception:
+            return False
+
+        def on_visibility(data):
+            state["hidden"] = data == "hidden"
+
+        try:
+            callback_id = output_register_callback(on_visibility)
+            run_js(
+                """
+                (function (cid) {
+                    const push = () => WebIO.pushData(document.visibilityState, cid);
+                    document.addEventListener("visibilitychange", push);
+                    push();
+                })(callback_id);
+                """,
+                callback_id=callback_id,
+            )
+        except SessionException:
+            raise
+        except Exception:
+            state["hidden"] = False
+    return state["hidden"]
 
 
 class BinarySwitchButton(Switch):
