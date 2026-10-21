@@ -1,6 +1,4 @@
-import multiprocessing
 import threading
-from multiprocessing.managers import SyncManager
 from typing import TYPE_CHECKING, Callable, Generic, TypeVar
 
 if TYPE_CHECKING:
@@ -56,18 +54,17 @@ class State:
     _clearup = False
 
     restart_event: threading.Event = None
-    manager: SyncManager = None
     electron: bool = False
     theme: str = "default"
 
     @classmethod
     def init(cls):
-        cls.manager = multiprocessing.Manager()
+        # Log queues and events are plain multiprocessing objects now,
+        # there is no SyncManager process to start or shut down
         cls._init = True
 
     @classmethod
     def clearup(cls):
-        cls.manager.shutdown()
         cls._clearup = True
 
     @cached_class_property

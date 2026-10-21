@@ -1,5 +1,6 @@
 import argparse
 import json
+import multiprocessing
 import queue
 import threading
 import time
@@ -1457,7 +1458,7 @@ def debug():
 def startup():
     State.init()
     lang.reload()
-    updater.event = State.manager.Event()
+    updater.event = multiprocessing.Event()
     if updater.delay > 0:
         task_handler.add(updater.check_update, updater.delay)
     task_handler.add(updater.schedule_update(), 86400)

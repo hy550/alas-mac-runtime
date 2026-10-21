@@ -1,7 +1,9 @@
 import argparse
+import multiprocessing
 import os
 import queue
 import threading
+import time
 from multiprocessing import Process
 from typing import Dict, List, Union
 
@@ -15,6 +17,7 @@ from module.webui.fake_pil_module import *
 
 import_fake_pil_module()
 
+from module.base.worker_restart import RESTART_EXIT_CODE
 from module.logger import logger, set_file_logger, set_func_logger
 from module.submodule.submodule import load_mod
 from module.submodule.utils import get_available_func, get_available_mod, get_available_mod_func, get_config_mod, \
@@ -22,16 +25,63 @@ from module.submodule.utils import get_available_func, get_available_mod, get_av
 from module.webui.setting import State
 
 
+class RunningInstances:
+    """
+    Config names whose scheduler is running, kept in ./config/runningalas,
+    so gui.py can resume them if the web process dies unexpectedly.
+    """
+    file = "./config/runningalas"
+    lock = threading.Lock()
+
+    @classmethod
+    def read(cls) -> List[str]:
+        try:
+            with open(cls.file, mode="r") as f:
+                return [line.strip() for line in f.readlines() if line.strip()]
+        except FileNotFoundError:
+            return []
+
+    @classmethod
+    def _write(cls, names: List[str]) -> None:
+        try:
+            if names:
+                with open(cls.file, mode="w") as f:
+                    f.write("".join(f"{name}\n" for name in names))
+            elif os.path.exists(cls.file):
+                os.remove(cls.file)
+        except OSError as e:
+            logger.warning(f"Failed to update {cls.file}: {e}")
+
+    @classmethod
+    def add(cls, name: str) -> None:
+        with cls.lock:
+            names = cls.read()
+            if name not in names:
+                cls._write(names + [name])
+
+    @classmethod
+    def remove(cls, name: str) -> None:
+        with cls.lock:
+            names = cls.read()
+            if name in names:
+                cls._write([n for n in names if n != name])
+
+
 class ProcessManager:
     _processes: Dict[str, "ProcessManager"] = {}
 
     def __init__(self, config_name: str = "alas") -> None:
         self.config_name = config_name
-        self._renderable_queue: queue.Queue[ConsoleRenderable] = State.manager.Queue()
+        # A plain multiprocessing queue instead of a SyncManager proxy, so no
+        # extra manager process is needed. A new queue is made on every start,
+        # because a killed worker may leave a half-written message in the pipe.
+        self._renderable_queue: multiprocessing.Queue = None
         self.renderables: List[ConsoleRenderable] = []
         self.renderables_max_length = 400
         self.renderables_reduce_length = 80
         self._process: Process = None
+        self._func = None
+        self._ev: threading.Event = None
         self._process_locks: Dict[str, threading.Lock] = {}
         self.thd_log_queue_handler: threading.Thread = None
 
@@ -39,6 +89,9 @@ class ProcessManager:
         if not self.alive:
             if func is None:
                 func = get_config_mod(self.config_name)
+            self._func = func
+            self._ev = ev
+            self._renderable_queue = multiprocessing.Queue()
             self._process = Process(
                 target=ProcessManager.run_process,
                 args=(
@@ -49,6 +102,7 @@ class ProcessManager:
                 ),
             )
             self._process.start()
+            RunningInstances.add(self.config_name)
             self.start_log_queue_handler()
 
     def start_log_queue_handler(self):
@@ -70,6 +124,7 @@ class ProcessManager:
             self._process_locks[self.config_name] = lock
 
         with lock:
+            RunningInstances.remove(self.config_name)
             if self.alive:
                 self._process.kill()
                 self.renderables.append(
@@ -83,15 +138,49 @@ class ProcessManager:
                     )
         logger.info(f"[{self.config_name}] exited")
 
-    def _thread_log_queue_handler(self) -> None:
-        while self.alive:
+    def _append_renderable(self, log) -> None:
+        self.renderables.append(log)
+        if len(self.renderables) > self.renderables_max_length:
+            self.renderables = self.renderables[self.renderables_reduce_length :]
+
+    def _drain_queue(self, q) -> None:
+        # Logs that were sent just before the worker exited
+        while True:
             try:
-                log = self._renderable_queue.get(timeout=1)
+                self._append_renderable(q.get(timeout=0.1))
             except queue.Empty:
-                continue
-            self.renderables.append(log)
-            if len(self.renderables) > self.renderables_max_length:
-                self.renderables = self.renderables[self.renderables_reduce_length :]
+                break
+            except (EOFError, OSError, ValueError) as e:
+                logger.warning(f"Log queue closed: {e}")
+                break
+
+    def _thread_log_queue_handler(self) -> None:
+        while True:
+            q = self._renderable_queue
+            while self.alive:
+                try:
+                    log = q.get(timeout=1)
+                except queue.Empty:
+                    continue
+                except (EOFError, OSError, ValueError) as e:
+                    # Pipe broken by a killed worker, nothing more to read
+                    logger.warning(f"Log queue closed: {e}")
+                    time.sleep(1)
+                    continue
+                self._append_renderable(log)
+            if q is not None:
+                self._drain_queue(q)
+            process = self._process
+            if process is not None and process.exitcode == RESTART_EXIT_CODE:
+                # Worker asked for a fresh process, see module/base/worker_restart.py
+                logger.info(f"[{self.config_name}] restarting worker process")
+                self._process = None
+                self.start(self._func, self._ev)
+                if self.alive:
+                    continue
+            elif process is not None and not process.is_alive():
+                RunningInstances.remove(self.config_name)
+            break
         logger.info("End of log queue handler loop")
 
     @property
@@ -104,6 +193,9 @@ class ProcessManager:
     @property
     def state(self) -> int:
         if self.alive:
+            return 1
+        elif self._process is not None and self._process.exitcode == RESTART_EXIT_CODE:
+            # Between worker exit and restart
             return 1
         elif len(self.renderables) == 0:
             return 2

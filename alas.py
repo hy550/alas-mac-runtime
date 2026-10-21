@@ -28,6 +28,8 @@ class AzurLaneAutoScript:
         # Key: str, task name, value: int, failure count
         self.failure_record = {}
         self._emulator_login_required = False
+        # Used to recycle this worker process once a day during idle
+        self.worker_started = datetime.now()
 
     @cached_property
     def config(self):
@@ -510,13 +512,14 @@ class AzurLaneAutoScript:
         from module.daemon.game_manager import GameManager
         GameManager(config=self.config, device=self.device, task="GameManager").run()
 
-    def wait_until(self, future, watch_started=False):
+    def wait_until(self, future, watch_started=False, idle_restart=False):
         """
         Wait until a specific time.
 
         Args:
             future (datetime):
             watch_started (bool): Preserve a watcher started before emulator shutdown.
+            idle_restart (bool): Emulator is closed, allow recycling this worker process.
 
         Returns:
             bool: True if wait finished, False if config changed.
@@ -532,11 +535,20 @@ class AzurLaneAutoScript:
                     logger.info("Update event detected")
                     logger.info(f"[{self.config_name}] exited. Reason: Update")
                     exit(0)
+            if idle_restart:
+                self.check_worker_restart()
 
             time.sleep(5)
 
             if self.config.should_reload():
                 return False
+
+    def check_worker_restart(self):
+        from module.base.worker_restart import WorkerRestart, should_restart_worker
+        started = getattr(self, 'worker_started', None)
+        if started is not None and should_restart_worker(started):
+            logger.info(f'[{self.config_name}] exited. Reason: Restart')
+            raise WorkerRestart
 
     def check_stop_event(self):
         if self.stop_event is not None and self.stop_event.is_set():
@@ -636,7 +648,7 @@ class AzurLaneAutoScript:
                 release_resources()
                 # Keep the scheduler alive with no enabled tasks. The existing
                 # watcher notices configuration edits and stop requests.
-                self.wait_until(datetime.now() + timedelta(seconds=60), watch_started=True)
+                self.wait_until(datetime.now() + timedelta(seconds=60), watch_started=True, idle_restart=True)
                 del_cached_property(self, 'config')
                 continue
             self.config.task = task
@@ -655,7 +667,7 @@ class AzurLaneAutoScript:
                     self.config.start_watching()
                     self.close_emulator_during_wait()
                     release_resources()
-                    self.wait_until(task.next_run, watch_started=True)
+                    self.wait_until(task.next_run, watch_started=True, idle_restart=True)
                     # Re-read the queue before starting anything: tasks may
                     # have been disabled or rescheduled during the wait.
                     del_cached_property(self, 'config')
