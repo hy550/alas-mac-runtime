@@ -164,6 +164,8 @@ class CampaignRun(CampaignEvent):
             str, str: name, folder
         """
         name = to_map_file_name(name)
+        if folder == 'event_20261022_cn' and name in ['ex', 'extra']:
+            name = 'extra'
         # For GemsFarming, auto choose events or main chapters
         if self.config.task.command == 'GemsFarming':
             if self.stage_is_main(name):
@@ -219,11 +221,15 @@ class CampaignRun(CampaignEvent):
             'event_20250724_cn',
             'event_20250814_cn',
             'event_20251023_cn',
+            'event_20261022_cn',
             'event_20260326_cn',
             'event_20260625_cn',
+            'event_20261022_cn',
             'war_archives_20230525_cn',
             'war_archives_20231026_cn',
             'war_archives_20240725_cn',
+            'war_archives_20241024_cn',
+            'war_archives_20251023_cn',
         ]:
             name = convert.get(name, name)
         # Convert between A/B/C/D and T/HT
@@ -258,16 +264,23 @@ class CampaignRun(CampaignEvent):
             'event_20250724_cn',
             'event_20250814_cn',
             'event_20251023_cn',
+            'event_20261022_cn',
             'event_20260326_cn',
             'event_20260625_cn',
+            'event_20261022_cn',
             'war_archives_20230525_cn',
             'war_archives_20231026_cn',
             'war_archives_20240725_cn',
+            'war_archives_20241024_cn',
+            'war_archives_20251023_cn',
         ]:
             name = convert.get(name, name)
         else:
             reverse = {v: k for k, v in convert.items()}
             name = reverse.get(name, name)
+        # This Tempesta event has only T stages, including hard-stage aliases.
+        if folder == 'event_20261022_cn' and name.startswith('ht'):
+            name = name[1:]
         # The Alchemist and the Archipelago of Secrets
         # Handle typo
         if folder == 'event_20221124_cn':
