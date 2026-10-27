@@ -58,6 +58,7 @@ from module.ocr.rpc import start_ocr_server_process, stop_ocr_server_process
 from module.submodule.submodule import load_config
 from module.submodule.utils import get_config_mod
 from module.webui.base import Frame
+from module.webui import claude_update
 from module.webui.discord_presence import close_discord_rpc, init_discord_rpc
 from module.webui.fastapi import asgi_app
 from module.webui.lang import _t, t
@@ -842,6 +843,24 @@ class AlasGUI(Frame):
                     ],
                 )
 
+        def put_update_buttons(label, onclick, color):
+            if not claude_update.is_available():
+                put_button(label, onclick=onclick, color=color, scope="updater_btn")
+                return
+
+            def update_by_claude():
+                if not claude_update.open_claude_update():
+                    toast("Cannot open the Claude app", color="error")
+
+            put_buttons(
+                [
+                    {"label": label, "value": "update", "color": color},
+                    {"label": claude_update.label(), "value": "claude", "color": "primary"},
+                ],
+                onclick=[onclick, update_by_claude],
+                scope="updater_btn",
+            )
+
         def u(state):
             if state == -1:
                 return
@@ -853,24 +872,14 @@ class AlasGUI(Frame):
                     "--loading-border-fill--"
                 )
                 put_text(t("Gui.Update.UpToDate"), scope="updater_state")
-                put_button(
-                    t("Gui.Button.CheckUpdate"),
-                    onclick=updater.check_update,
-                    color="info",
-                    scope="updater_btn",
-                )
+                put_update_buttons(t("Gui.Button.CheckUpdate"), updater.check_update, "info")
                 update_table()
             elif state == 1:
                 put_loading("grow", "success", "updater_loading").style(
                     "--loading-grow--"
                 )
                 put_text(t("Gui.Update.HaveUpdate"), scope="updater_state")
-                put_button(
-                    t("Gui.Button.ClickToUpdate"),
-                    onclick=updater.run_update,
-                    color="success",
-                    scope="updater_btn",
-                )
+                put_update_buttons(t("Gui.Button.ClickToUpdate"), updater.run_update, "success")
                 update_table()
             elif state == "checking":
                 put_loading("border", "primary", "updater_loading").style(
