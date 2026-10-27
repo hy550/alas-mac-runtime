@@ -1,5 +1,27 @@
 # ALAS on this Mac
 
+## Upstream update (2026-10-27)
+
+Merged 20 official commits through `02f8265e` in merge `9118a816`. Adds island transport (CN/EN/JP), a pure-Python backport of
+SciPy `milp` for the island production planner, STRATEGY_OPENED and
+RESET_AVAILABLE fixes, and info-bar handling in the shop. The backport also runs
+on this Mac's SciPy 1.10.1 and matched SciPy's own HiGHS on a smoke problem.
+No dependency or macOS adapter changes were needed; the uncommitted MuMu
+recovery change in `alas.py` was kept as local work.
+
+Validation: 1,581 tests passed. 67 screenshot-golden tests fail with
+ScreenshotNotFound because upstream keeps `collection/` out of git; the same 67
+fail on pristine upstream. Imports, 52 changed Python files, 4,503 asset
+references, XML/EXSLT, Impact OCR 12345 and pip check passed. Gameplay with the
+new code is not verified offline.
+
+Installed and activated 2026-10-26 21:47 local time during an idle wait using
+Stop/Start; the running `alas` scheduler was resumed through `config/reloadalas`.
+Pre-update tag: `mac-before-update-2026-10-27-02f8265e` (`627c09d4`).
+Backups and logs: `.local/update-backups/2026-10-27-02f8265e/`.
+Rollback: Stop ALAS, run `git revert -m 1 9118a816`, then Start ALAS and start
+the scheduler. Keep the Mac environment and local lifecycle/awake changes.
+
 ## Memory and reliability changes (2026-10-21)
 
 Three commits on `mac-local` after `c1332642`:
