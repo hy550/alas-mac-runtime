@@ -1,5 +1,18 @@
 # ALAS on this Mac
 
+## Update by Claude button (2026-10-27)
+
+Commit `3e0fcf94` adds an **Update by Claude** button next to Check update on
+the Updater page (macOS, only when `/Applications/Claude.app` exists). It opens
+`claude://code/new` in the Claude app with this checkout as the folder and the
+prompt "Run the alas-upstream-update skill for this ALAS checkout." Press
+Return in Claude to start it. The skill lives in
+`~/.claude/skills/alas-upstream-update/SKILL.md` (outside git) and follows the
+same checks, backups, idle-only install and rollback records as the update
+below. Keep the Worktree toggle off; the skill always targets this folder.
+Code is in `module/webui/claude_update.py`; the web page shows it after Stop
+ALAS and Start ALAS. To remove it: `git revert 3e0fcf94`.
+
 ## Upstream update (2026-10-27)
 
 Merged 20 official commits through `02f8265e` in merge `9118a816`. Adds island transport (CN/EN/JP), a pure-Python backport of
