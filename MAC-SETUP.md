@@ -1,5 +1,26 @@
 # ALAS on this Mac
 
+## Upstream update (2026-10-28)
+
+Merged 5 official commits through `672aeed1` in merge `54afe526`: island
+transport templates and `_2` icon matching, island collect waits for dock
+loading, dock Manjuu scan retries, supply pack swipe search, and the minigame
+skip reverted. No dependency, deploy, device, webui, `alas.py` or `gui.py`
+changes upstream, and no macOS fixes were needed. The uncommitted MuMu recovery
+change in `alas.py` was kept as local work.
+
+Validation: 1,585 tests passed. 69 screenshot-golden tests fail with
+ScreenshotNotFound because upstream keeps `collection/` out of git; the same 69
+fail on pristine upstream. Imports, changed Python files, asset references,
+XML/EXSLT, Impact OCR 12345 and pip check passed. Gameplay with the new code is
+not verified offline.
+
+Staged at 20:11 while tasks were running; installed and activated 2026-10-28
+20:15 local time with Stop/Start while the scheduler was stopped. The scheduler
+was left stopped. Pre-update tag: `mac-before-update-2026-10-28-672aeed1`
+(`02cc5394`). Backups and logs: `.local/update-backups/2026-10-28-672aeed1/`.
+Rollback: Stop ALAS, run `git revert -m 1 54afe526`, then Start ALAS.
+
 ## Update by Claude button (2026-10-27)
 
 Commit `3e0fcf94` adds an **Update by Claude** button next to Check update on
