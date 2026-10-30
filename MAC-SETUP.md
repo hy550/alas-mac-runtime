@@ -1,5 +1,29 @@
 # ALAS on this Mac
 
+## Upstream update (2026-10-30)
+
+Merged 7 official commits through `163887a8` in merge `a20d6c97`: island dock
+refactor, high-emotion characters allowed for island production, redundant
+production empty-slot check removed, island exchange ends after get-items,
+IslandProductionPlanner inherits ModuleBase, the [TW] Tempesta and the Corridor
+of Fog event, and `Manjuu.png` renamed `Workerjuu.png`. No dependency, deploy,
+device, webui, `alas.py` or `gui.py` changes upstream, and no macOS fixes were
+needed. Uncommitted local work (`alas.py`, background launcher, MuMu/awake
+changes and tests) was kept unchanged.
+
+Validation: 1,730 tests passed. 70 screenshot-golden tests fail with
+ScreenshotNotFound because upstream keeps `collection/` out of git; the same 70
+fail on pristine upstream. Imports, changed Python files, asset references,
+XML/EXSLT, Impact OCR 12345 and pip check passed. Gameplay with the new code is
+not verified offline.
+
+Staged at 18:41 while OpsiDaily was running; installed and activated
+2026-10-30 18:58 local time with Stop/Start after the scheduler was stopped
+manually. The scheduler was left stopped. Pre-update tag:
+`mac-before-update-2026-10-30-163887a8` (`14948c54`). Backups and logs:
+`.local/update-backups/2026-10-30-163887a8/`.
+Rollback: Stop ALAS, run `git revert -m 1 a20d6c97`, then Start ALAS.
+
 ## Upstream update (2026-10-28)
 
 Merged 5 official commits through `672aeed1` in merge `54afe526`: island
