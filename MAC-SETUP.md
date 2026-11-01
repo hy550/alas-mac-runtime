@@ -1,5 +1,9 @@
 # ALAS on this Mac
 
+## 2026-11-01 upstream cdd4a737 installed
+
+Merged official upstream cdd4a737 (island recipe/dock/exchange, TW island transport, EventShop EN, push-notify fix) as 4e08b311. Offline tests match pristine upstream (only ScreenshotNotFound failures). Server restarted (PID 80016); scheduler was stopped and left stopped. Rollback: see `.local/update-backups/2026-11-01-cdd4a737/ROLLBACK.txt`. Gameplay unverified.
+
 ## Upstream update (2026-10-30)
 
 Merged 7 official commits through `163887a8` in merge `a20d6c97`: island dock
