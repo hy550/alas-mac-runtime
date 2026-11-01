@@ -1,5 +1,8 @@
 # ALAS on this Mac
 
+## 2026-11-01 (2): upstream bc4fa3fd installed
+Merged 4 island commits (dock green anchor, recipe grid anchor, [TW] transport assets). Tests 1810 passed / 90 ScreenshotNotFound-only failures (same as upstream). Server restarted idle (PID 1153), scheduler left stopped. Gameplay unverified. Rollback: .local/update-backups/2026-11-01-bc4fa3fd/ROLLBACK.txt.
+
 ## 2026-11-01 upstream cdd4a737 installed
 
 Merged official upstream cdd4a737 (island recipe/dock/exchange, TW island transport, EventShop EN, push-notify fix) as 4e08b311. Offline tests match pristine upstream (only ScreenshotNotFound failures). Server restarted (PID 80016); scheduler was stopped and left stopped. Rollback: see `.local/update-backups/2026-11-01-cdd4a737/ROLLBACK.txt`. Gameplay unverified.
