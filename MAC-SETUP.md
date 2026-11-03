@@ -1,5 +1,8 @@
 # ALAS on this Mac
 
+## 2026-11-03 (2): upstream d75701b0 installed
+Merged 5 upstream commits (island recipe/production/exchange fixes, OpSi shifted fog buttons, EXP retry throttle) as 35144f99. Tests 1833 passed / 99 ScreenshotNotFound-only failures (identical to pristine upstream); Mac unittest set 58 OK. Local fixes re-verified. Server restarted idle (PID 10126), scheduler left stopped. Gameplay unverified. Rollback: .local/update-backups/2026-11-03-d75701b0/ROLLBACK.txt.
+
 ## 2026-11-03: upstream acbeec33 installed
 Merged 3 upstream commits ([JP] storage logger use, remove month-end Abyssal cooldown, island dock anchor) as f7ef9600. Tests 1820 passed / 94 ScreenshotNotFound-only failures (identical to pristine upstream); Mac unittest set 58 OK. Local fixes (incl. OpsiVoucher storage fix) re-verified. Server restarted idle (PID 4687), scheduler left stopped. Gameplay unverified. Rollback: .local/update-backups/2026-11-03-acbeec33/ROLLBACK.txt.
 
