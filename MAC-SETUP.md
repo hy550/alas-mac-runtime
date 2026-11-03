@@ -1,5 +1,8 @@
 # ALAS on this Mac
 
+## 2026-11-03: upstream acbeec33 installed
+Merged 3 upstream commits ([JP] storage logger use, remove month-end Abyssal cooldown, island dock anchor) as f7ef9600. Tests 1820 passed / 94 ScreenshotNotFound-only failures (identical to pristine upstream); Mac unittest set 58 OK. Local fixes (incl. OpsiVoucher storage fix) re-verified. Server restarted idle (PID 4687), scheduler left stopped. Gameplay unverified. Rollback: .local/update-backups/2026-11-03-acbeec33/ROLLBACK.txt.
+
 ## 2026-11-01 (2): upstream bc4fa3fd installed
 Merged 4 island commits (dock green anchor, recipe grid anchor, [TW] transport assets). Tests 1810 passed / 90 ScreenshotNotFound-only failures (same as upstream). Server restarted idle (PID 1153), scheduler left stopped. Gameplay unverified. Rollback: .local/update-backups/2026-11-01-bc4fa3fd/ROLLBACK.txt.
 
