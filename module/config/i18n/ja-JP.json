@@ -569,6 +569,10 @@
       "goto_main": "goto_main",
       "close_game": "close_game",
       "close_emulator": "エミュレーターを終了"
+    },
+    "MinimizeEmulatorWindow": {
+      "name": "エミュレーターウィンドウを最小化",
+      "help": "macOS の MuMu Pro のみ。ALAS 実行中は 30 秒ごとに確認し、MuMu の Android ウィンドウが表示されていれば最小化します。スクリーンショットとタップは ADB 経由なので影響しません。オフにするとウィンドウを操作しません。"
     }
   },
   "DropRecord": {

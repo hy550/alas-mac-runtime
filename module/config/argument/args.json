@@ -220,6 +220,10 @@
           "close_game",
           "close_emulator"
         ]
+      },
+      "MinimizeEmulatorWindow": {
+        "type": "checkbox",
+        "value": true
       }
     },
     "DropRecord": {

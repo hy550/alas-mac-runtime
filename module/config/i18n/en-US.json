@@ -569,6 +569,10 @@
       "goto_main": "Goto Main Page",
       "close_game": "Close Game",
       "close_emulator": "Quit Emulator"
+    },
+    "MinimizeEmulatorWindow": {
+      "name": "Minimize Emulator Window",
+      "help": "macOS MuMu Pro only. While ALAS runs, it checks every 30 seconds and minimizes the MuMu Android window if it is showing. Screenshots and taps go through ADB and keep working. Uncheck to leave the window alone."
     }
   },
   "DropRecord": {

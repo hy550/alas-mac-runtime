@@ -1,17 +1,23 @@
 """Experimental single-instance MuMu Pro 1.4 UI lifecycle on macOS."""
 import json
 import subprocess
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import psutil
 from module.logger import logger
-from module.device.platform.mac_awake import desktop_available as _desktop_available
+from module.device.platform.mac_awake import desktop_available as _desktop_available, recover_if_session_ended
 
 MANAGER_ID = 'com.netease.mumu.nemux'
 EMULATOR_ID = MANAGER_ID + '.emulator'
 EMULATOR_EXE = Path('/Applications/MuMuPlayer.app/Contents/MacOS/MuMuEmulator.app/Contents/MacOS/MuMuEmulator')
 VM_ROOT = Path.home() / 'Library/Application Support/com.netease.mumu.nemux/vms'
+
+
+# Held while ALAS starts or quits MuMu, so the window minimizer stays out of the way.
+_lifecycle_lock = threading.RLock()
 
 
 def is_mumu_pro_serial(serial, root=VM_ROOT):
@@ -82,6 +88,7 @@ def _wait_for_desktop(stop_event=None):
         if not waiting:
             logger.info('Waiting for an awake, unlocked desktop before starting MuMu; Stop cancels this wait')
             waiting = True
+        recover_if_session_ended()
         if stop_event is None:
             time.sleep(2)
         else:
@@ -93,7 +100,7 @@ def _start_ui(deadline, stop_event=None):
     _run(['/usr/bin/open', '-b', MANAGER_ID], deadline)
     script = '''with timeout of 2 seconds
     tell application "System Events"
-        if not (exists (first application process whose bundle identifier is "com.netease.mumu.nemux")) then return "pending"
+        if not (exists (first application process whose bundle identifier is "com.netease.mumu.nemux")) then return "pending: manager not running"
         tell (first application process whose bundle identifier is "com.netease.mumu.nemux")
             set frontmost to true
             set deviceTable to missing value
@@ -103,7 +110,7 @@ def _start_ui(deadline, stop_event=None):
                     exit repeat
                 end if
             end repeat
-            if deviceTable is missing value then return "pending"
+            if deviceTable is missing value then return "pending: device list not visible"
             if (count of rows of deviceTable) is not 1 then error "Expected exactly one MuMu Android instance"
             set launchButtons to buttons of UI element 1 of row 1 of deviceTable
             repeat with b in launchButtons
@@ -112,11 +119,12 @@ def _start_ui(deadline, stop_event=None):
                     return "started"
                 end if
             end repeat
-            return "pending"
+            return "pending: start button not visible"
         end tell
     end tell
     end timeout'''
     paused = 0.0
+    result = 'pending: no UI check ran'
     ui_deadline = min(deadline, time.monotonic() + 20)
     while time.monotonic() < ui_deadline:
         _check_cancelled(stop_event)
@@ -136,7 +144,7 @@ def _start_ui(deadline, stop_event=None):
             time.sleep(0.5)
         else:
             stop_event.wait(0.5)
-    raise RuntimeError('MuMu start button not found; unlock the Mac and dismiss MuMu dialogs')
+    raise RuntimeError(f'MuMu start button not found ({result}); unlock the Mac and dismiss MuMu dialogs')
 
 
 def _ready(adb, serial, package, deadline, stop_event=None):
@@ -154,6 +162,11 @@ def _ready(adb, serial, package, deadline, stop_event=None):
 
 
 def ensure_mumu_pro_running(adb_binary, serial, package, boot_timeout=180, stop_event=None):
+    with _lifecycle_lock:
+        return _ensure_mumu_pro_running(adb_binary, serial, package, boot_timeout, stop_event)
+
+
+def _ensure_mumu_pro_running(adb_binary, serial, package, boot_timeout=180, stop_event=None):
     started = False
     deadline = time.monotonic() + boot_timeout
     def cancelled():
@@ -190,6 +203,11 @@ def ensure_mumu_pro_running(adb_binary, serial, package, boot_timeout=180, stop_
 
 def stop_mumu_pro(quit_timeout=30):
     """Quit the Android instance; keep the lightweight manager for next launch."""
+    with _lifecycle_lock:
+        return _stop_mumu_pro(quit_timeout)
+
+
+def _stop_mumu_pro(quit_timeout=30):
     deadline = time.monotonic() + quit_timeout
     try:
         if not _running():
@@ -209,3 +227,86 @@ def stop_mumu_pro(quit_timeout=30):
         logger.error(f'MuMu quit failed: {getattr(error, "stderr", None) or error}')
     logger.error('MuMu did not close; dismiss any exit confirmation. No process was force-killed.')
     return False
+
+
+# Only standard windows: a dialog (e.g. an exit confirmation) must stay visible.
+_MINIMIZE_SCRIPT = f'''with timeout of 3 seconds
+tell application "System Events"
+    set found to (application processes whose bundle identifier is "{EMULATOR_ID}")
+    if found is {{}} then return 0
+    set n to 0
+    repeat with w in windows of (item 1 of found)
+        try
+            if subrole of w is "AXStandardWindow" and value of attribute "AXMinimized" of w is false then
+                set value of attribute "AXMinimized" of w to true
+                set n to n + 1
+            end if
+        end try
+    end repeat
+    return n
+end tell
+end timeout'''
+_last_minimize_error = None
+
+
+def minimize_emulator_window():
+    """
+    Minimize the MuMu Android window if it is showing. Screenshots and input go
+    through ADB, not the macOS window. Skipped while ALAS starts or quits MuMu
+    and on a locked or sleeping desktop, where System Events cannot act.
+
+    Returns:
+        int: Number of windows minimized.
+    """
+    global _last_minimize_error
+    if not _lifecycle_lock.acquire(blocking=False):
+        return 0
+    try:
+        if not _running() or not _desktop_available():
+            return 0
+        output = subprocess.run(['/usr/bin/osascript', '-e', _MINIMIZE_SCRIPT],
+                                capture_output=True, text=True, check=True, timeout=6).stdout.strip()
+        _last_minimize_error = None
+        count = int(output or 0)
+        if count:
+            logger.info('Minimized MuMu Pro window')
+        return count
+    except (OSError, ValueError, subprocess.SubprocessError, psutil.Error) as error:
+        detail = (getattr(error, 'stderr', None) or str(error)).strip()
+        if detail != _last_minimize_error:
+            # Log once per distinct failure, not every interval.
+            logger.warning(f'Could not minimize MuMu window: {detail}')
+            _last_minimize_error = detail
+        return 0
+    finally:
+        _lifecycle_lock.release()
+
+
+@contextmanager
+def keep_emulator_minimized(interval=30, enabled=lambda: True):
+    """
+    Periodically minimize the MuMu window while the scheduler runs.
+
+    Args:
+        interval (float): Seconds between checks.
+        enabled (callable): Asked before each check, so the setting applies live.
+    """
+    stop = threading.Event()
+
+    def worker():
+        while True:
+            try:
+                if enabled():
+                    minimize_emulator_window()
+            except Exception as error:  # A helper thread must never kill the scheduler.
+                logger.warning(f'MuMu window minimizer error: {error}')
+            if stop.wait(interval):
+                return
+
+    thread = threading.Thread(target=worker, name='MuMuMinimizer', daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join(timeout=10)

@@ -24,7 +24,8 @@
       "ScreenshotInterval": 0.3,
       "CombatScreenshotInterval": 1.0,
       "TaskHoardingDuration": 0,
-      "WhenTaskQueueEmpty": "goto_main"
+      "WhenTaskQueueEmpty": "goto_main",
+      "MinimizeEmulatorWindow": true
     },
     "DropRecord": {
       "SaveFolder": "./screenshots",

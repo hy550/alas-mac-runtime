@@ -569,6 +569,10 @@
       "goto_main": "前往主界面",
       "close_game": "關閉遊戲",
       "close_emulator": "結束模擬器"
+    },
+    "MinimizeEmulatorWindow": {
+      "name": "最小化模擬器視窗",
+      "help": "僅限 macOS MuMu Pro。ALAS 執行時每 30 秒檢查一次，若 MuMu 安卓視窗未最小化則將其最小化。截圖和點擊透過 ADB 進行，不受影響。取消勾選則不處理視窗。"
     }
   },
   "DropRecord": {

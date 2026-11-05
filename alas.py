@@ -148,13 +148,45 @@ class AzurLaneAutoScript:
             exit(1)
 
     def recover_bluestacks_air_connection(self):
-        """Recover offline Air even when Device initialization never finished."""
+        """Recover a supported offline macOS emulator, including during Device init."""
         if not IS_MACINTOSH or not self.config.Error_HandleError:
             return False
         from module.device.connection_attr import ConnectionAttr
         from module.device.platform.bluestacks_air import recover_disconnected_bluestacks_air
         connection = object.__new__(ConnectionAttr)
         serial = ConnectionAttr.revise_serial(str(self.config.Emulator_Serial))
+        if self.uses_mumu_lifecycle():
+            import subprocess
+            from module.device.platform.mumu_pro import current_mumu_serial, is_mumu_pro_serial
+            self.check_stop_event()
+            previous_serial = serial
+            try:
+                serial = current_mumu_serial(serial)
+                if not is_mumu_pro_serial(serial):
+                    return False
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                logger.warning(f'Cannot identify MuMu instance for recovery: {error}')
+                return False
+            try:
+                state = subprocess.run(
+                    [connection.adb_binary, '-s', serial, 'get-state'],
+                    capture_output=True, text=True, check=False, timeout=5)
+                if (state.returncode == 0 and state.stdout.strip() == 'device'
+                        and serial == previous_serial):
+                    return False
+            except (OSError, subprocess.SubprocessError) as error:
+                logger.warning(f'MuMu connection check failed: {getattr(error, "stderr", None) or error}')
+            logger.warning('MuMu Android disconnected; waiting for emulator recovery')
+            try:
+                self.ensure_emulator_for_task()
+            except RequestHumanTakeover:
+                return False
+            device = self.__dict__.get('device')
+            if device is not None:
+                device.release_resource()
+                del_cached_property(self, 'device')
+            self.is_first_task = False
+            return True
         if not recover_disconnected_bluestacks_air(
                 connection.adb_binary, serial, self.config.Emulator_PackageName):
             return False
@@ -727,10 +759,22 @@ class AzurLaneAutoScript:
 
     def loop(self):
         if IS_MACINTOSH:
+            from contextlib import ExitStack
             from module.device.platform.mac_awake import keep_awake
-            with keep_awake():
+            with ExitStack() as stack:
+                stack.enter_context(keep_awake())
+                if self.uses_mumu_lifecycle():
+                    from module.device.platform.mumu_pro import keep_emulator_minimized
+                    stack.enter_context(keep_emulator_minimized(enabled=self.minimize_emulator_enabled))
                 return self._scheduler_loop()
         return self._scheduler_loop()
+
+    def minimize_emulator_enabled(self):
+        """Read by the minimizer thread; never builds a config, only reads the cached one."""
+        config = self.__dict__.get('config')
+        if config is not None:
+            self._minimize_emulator = bool(getattr(config, 'Optimization_MinimizeEmulatorWindow', True))
+        return getattr(self, '_minimize_emulator', True)
 
     def _scheduler_loop(self):
         logger.set_file_logger(self.config_name)
