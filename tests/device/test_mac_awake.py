@@ -86,6 +86,21 @@ class MidStartupLockTest(unittest.TestCase):
         with patch('subprocess.check_output', return_value=data), patch('module.device.platform.mac_awake._display_awake', return_value=False):
             self.assertFalse(desktop_available())
 
+    def test_display_probe_runs_in_fresh_process(self):
+        # A stale in-process CoreGraphics connection survives WindowServer restarts.
+        from module.device.platform import mac_awake
+        for output, expected in [(b'awake\n', True), (b'asleep\n', False), (b'screensaver\n', False)]:
+            with patch('subprocess.check_output', return_value=output) as probe:
+                self.assertEqual(mac_awake._display_awake(), expected)
+                self.assertIn('CGDisplayIsAsleep', probe.call_args.args[0][-1])
+
+    def test_ended_login_session_is_unavailable_and_warns_once(self):
+        from module.device.platform import mac_awake
+        with patch('subprocess.check_output', return_value=b'nosession\n'), patch.object(mac_awake, '_warned_no_session', False), patch.object(mac_awake.logger, 'warning') as warning:
+            self.assertFalse(mac_awake._display_awake())
+            self.assertFalse(mac_awake._display_awake())
+            warning.assert_called_once()
+
     def test_scheduler_owns_guard_lifetime(self):
         from alas import AzurLaneAutoScript
         from contextlib import contextmanager
@@ -104,3 +119,29 @@ class MidStartupLockTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 AzurLaneAutoScript().loop()
         self.assertEqual(active, [])
+
+
+class SessionRecoverTest(unittest.TestCase):
+    def test_opens_recover_command_once_after_session_ends(self):
+        from module.device.platform import mac_awake
+        with patch.object(mac_awake, '_recover_requested', False), patch.object(mac_awake, '_login_session_ended', return_value=True), patch('subprocess.run') as run:
+            self.assertTrue(mac_awake.recover_if_session_ended())
+            self.assertFalse(mac_awake.recover_if_session_ended())
+            run.assert_called_once()
+            self.assertTrue(run.call_args.args[0][-1].endswith('Recover ALAS.command'))
+
+    def test_live_session_does_nothing(self):
+        from module.device.platform import mac_awake
+        with patch.object(mac_awake, '_recover_requested', False), patch.object(mac_awake, '_login_session_ended', return_value=False), patch('subprocess.run') as run:
+            self.assertFalse(mac_awake.recover_if_session_ended())
+            run.assert_not_called()
+
+    def test_idle_wait_checks_session(self):
+        from alas import AzurLaneAutoScript
+        from datetime import datetime
+        script = object.__new__(AzurLaneAutoScript)
+        script.config = Mock()
+        script.stop_event = None
+        with patch('alas.IS_MACINTOSH', True), patch('module.device.platform.mac_awake.recover_if_session_ended') as recover:
+            self.assertTrue(script.wait_until(datetime(2000, 1, 1)))
+            recover.assert_called_once()

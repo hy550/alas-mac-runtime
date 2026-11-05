@@ -529,6 +529,10 @@ class AzurLaneAutoScript:
             bool: True if wait finished, False if config changed.
         """
         future = future + timedelta(seconds=1)
+        if IS_MACINTOSH:
+            # Idle is a safe moment to restart a worker orphaned by a WindowServer crash.
+            from module.device.platform.mac_awake import recover_if_session_ended
+            recover_if_session_ended()
         if not watch_started:
             self.config.start_watching()
         while 1:

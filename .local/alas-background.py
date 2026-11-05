@@ -124,9 +124,29 @@ def stop():
     print("ALAS stopped.")
 
 
+def login_time():
+    """Start time of this user's current loginwindow, i.e. the live GUI session."""
+    times = [p.info["create_time"] for p in psutil.process_iter(["name", "uids", "create_time"])
+             if p.info["name"] == "loginwindow" and p.info["uids"].effective == os.getuid()]
+    return max(times) if times else None
+
+
+def stale():
+    """
+    A WindowServer crash ends the login session, but this detached server
+    survives in the dead one, where nothing it spawns can see the display or
+    start MuMu. Exit 0 if ALAS predates the current login and needs a restart.
+    """
+    process = running_process()
+    login = login_time()
+    if process is None or login is None or process.create_time() >= login:
+        sys.exit(1)
+    print("ALAS PID %s predates this login session" % process.pid)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("start", "stop"))
+    parser.add_argument("action", choices=("start", "stop", "stale"))
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     # Serialize simultaneous double-clicks so they cannot spawn duplicate servers.
@@ -134,6 +154,8 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX)
         if args.action == "start":
             start(not args.no_browser)
+        elif args.action == "stale":
+            stale()
         else:
             stop()
 
