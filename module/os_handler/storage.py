@@ -4,6 +4,7 @@ from module.combat.assets import GET_ITEMS_1, GET_ITEMS_2
 from module.exception import ScriptError
 from module.handler.assets import GET_MISSION
 from module.logger import logger
+from module.os.assets import GLOBE_GOTO_MAP
 from module.os.globe_operation import GlobeOperation
 from module.os.globe_zone import ZoneManager
 from module.os_handler.assets import *
@@ -24,12 +25,29 @@ class StorageHandler(GlobeOperation, ZoneManager):
             out: STORAGE_CHECK
         """
         logger.info('Storage enter')
+        # Map buttons slide in from the right after entering map,
+        # clicking STORAGE_ENTER while it's moving may hit DETAILS or MAP_GOTO_GLOBE instead
+        self.wait_os_map_buttons()
+        last_button = None
         for _ in self.loop():
             # End
             if self.is_in_storage():
                 break
 
-            if self.appear_then_click(STORAGE_ENTER, offset=(200, 5), interval=3):
+            if self.appear(STORAGE_ENTER, offset=(200, 5)):
+                # Click only when button stopped moving
+                button = STORAGE_ENTER.button
+                if last_button is not None and all(abs(a - b) <= 3 for a, b in zip(button, last_button)):
+                    if self.appear_then_click(STORAGE_ENTER, offset=(200, 5), interval=3):
+                        continue
+                last_button = button
+                continue
+            last_button = None
+            # Accidentally clicked DETAILS, having OPERATION_INFO popup
+            if self.appear_then_click(OPERATION_INFO_CHECK, offset=(20, 20), interval=3):
+                continue
+            # Accidentally clicked MAP_GOTO_GLOBE
+            if self.appear_then_click(GLOBE_GOTO_MAP, offset=(20, 20), interval=3):
                 continue
             # A game bug that AUTO_SEARCH_REWARD from the last cleared zone popups
             if self.appear_then_click(AUTO_SEARCH_REWARD, offset=(50, 50), interval=3):

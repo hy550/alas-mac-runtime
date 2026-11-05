@@ -276,8 +276,10 @@ class GlobeOperation(ActionPointHandler):
             in: is_in_globe
             out: is_in_map
         """
-        return self.ui_click(GLOBE_GOTO_MAP, check_button=self.is_in_map, offset=(20, 20),
-                             retry_wait=3, skip_first_screenshot=skip_first_screenshot)
+        self.ui_click(GLOBE_GOTO_MAP, check_button=self.is_in_map, offset=(20, 20),
+                      retry_wait=3, skip_first_screenshot=skip_first_screenshot)
+        # Buttons at the bottom has an animation to show
+        self.wait_os_map_buttons()
 
     def os_map_goto_globe(self, unpin=True):
         """
