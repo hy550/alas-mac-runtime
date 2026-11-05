@@ -104,6 +104,15 @@ class AzurLaneAutoScript:
             logger.info('Game server may be under maintenance or network may be broken, check server status now')
             self.checker.check_now()
             if self.checker.is_available():
+                if IS_MACINTOSH and self.config.Error_HandleError:
+                    # After emulator/WindowServer recovery the game is often still on its
+                    # splash or login screen; restart it. Repeats stop at the 3-failure limit.
+                    logger.error('Game page unknown')
+                    self.save_error_log()
+                    logger.warning(f'Game page unknown, {self.device.package} will be restarted in 10 seconds')
+                    self.config.task_call('Restart')
+                    self.device.sleep(10)
+                    return False
                 logger.critical('Game page unknown')
                 self.save_error_log()
                 handle_notify(
