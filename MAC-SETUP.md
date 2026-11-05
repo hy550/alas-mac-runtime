@@ -1,5 +1,8 @@
 # ALAS on this Mac
 
+## 2026-11-05: local Mac fixes committed
+The previously uncommitted local work was committed on `mac-local` as four commits, with no code changes: `6f9675a2` WindowServer-crash recovery (launcher `stale`, fresh-process display probe, Recover ALAS.command), `39369b34` MuMu Pro reconnection wait and the Minimize Emulator Window setting, `0bce0cba` restart the game on an unknown page, `749cfe4f` OpSi storage-enter fix (touches upstream `storage.py`, `globe_operation.py`, `os_handler/assets.py`; drop it if upstream ships its own fix). Pre-commit state: tag `mac-before-commit-local-fixes-2026-11-05`. Any one group can be undone with `git revert <sha>`. Future upstream merges no longer need to carry uncommitted work.
+
 ## 2026-11-03 (2): upstream d75701b0 installed
 Merged 5 upstream commits (island recipe/production/exchange fixes, OpSi shifted fog buttons, EXP retry throttle) as 35144f99. Tests 1833 passed / 99 ScreenshotNotFound-only failures (identical to pristine upstream); Mac unittest set 58 OK. Local fixes re-verified. Server restarted idle (PID 10126), scheduler left stopped. Gameplay unverified. Rollback: .local/update-backups/2026-11-03-d75701b0/ROLLBACK.txt.
 
