@@ -13,6 +13,8 @@ import urllib.request
 
 import psutil
 
+import alas_env  # .local/alas_env.py, next to this file
+
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = ROOT / ".local"
@@ -44,18 +46,12 @@ def port_in_use():
 
 
 def spawn_server():
-    environment = os.environ.copy()
-    environment.update({
-        "PATH": "%s:%s:/usr/bin:/bin:/usr/sbin:/sbin" %
-                (LOCAL / "env/bin", LOCAL / "platform-tools"),
-        "HOME": str(Path.home()),
-        "MPLCONFIGDIR": str(LOCAL / "matplotlib"),
-        "PYTHONNOUSERSITE": "1",
-        # Preserve the measured OCR/BLAS CPU savings.
-        "OMP_NUM_THREADS": "2",
-        "OPENBLAS_NUM_THREADS": "2",
-        "MXNET_CPU_WORKER_NTHREADS": "1",
-    })
+    # Variables (PATH, CPU thread limits, ...) come from .local/alas-env.json,
+    # shared with run-tests.sh; alas_env.py falls back to the same values built in.
+    def warn(message):
+        with LOG.open("a") as log:
+            log.write(message + "\n")
+    environment = alas_env.child_environment(warn)
     # New session plus closed/redirected streams detach from Terminal and Codex.
     # Normal ALAS output already goes to log/; only stderr needs another file.
     with LOG.open("ab") as errors:

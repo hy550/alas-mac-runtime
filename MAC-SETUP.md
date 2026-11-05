@@ -1,5 +1,14 @@
 # ALAS on this Mac
 
+## 2026-11-05 (2): shared launcher environment, test runner, baseline recorder
+Groundwork for the ONNX OCR / Rust supervisor / PyO3 plan; ALAS behaviour is unchanged.
+
+- `.local/alas-env.json` now holds the environment ALAS runs with (PATH, `OMP_NUM_THREADS=2`, `OPENBLAS_NUM_THREADS=2`, `MXNET_CPU_WORKER_NTHREADS=1`, ...). `.local/alas_env.py` loads it for `.local/alas-background.py` and the test runner, and falls back to identical built-in values if the file is missing or broken (with a note in `.local/alas-background.log`). Edit the JSON, then Stop ALAS and Start ALAS, to change a variable.
+- `.local/run-tests.sh [pytest args]` runs the suite with that environment. pytest is installed on first use into `.local/test-deps` (ignored by git), so the runtime env is untouched. Baseline from 2026-11-03: 1833 passed, 99 ScreenshotNotFound-only failures.
+- `.local/profile/start-baseline.command [hours]` starts a background recorder (default 24 h) that writes per-minute CPU/RSS of the ALAS worker, the whole ALAS process tree and MuMu, plus per-task worker CPU-seconds, to `.local/profile/out/`. It only reads process stats and logs. Stop early with `pkill -f task-cpu-sidecar.py`.
+
+Rollback: `git revert` this commit; the launcher returns to its hard-coded environment.
+
 ## 2026-11-05: local Mac fixes committed
 The previously uncommitted local work was committed on `mac-local` as four commits, with no code changes: `6f9675a2` WindowServer-crash recovery (launcher `stale`, fresh-process display probe, Recover ALAS.command), `39369b34` MuMu Pro reconnection wait and the Minimize Emulator Window setting, `0bce0cba` restart the game on an unknown page, `749cfe4f` OpSi storage-enter fix (touches upstream `storage.py`, `globe_operation.py`, `os_handler/assets.py`; drop it if upstream ships its own fix). Pre-commit state: tag `mac-before-commit-local-fixes-2026-11-05`. Any one group can be undone with `git revert <sha>`. Future upstream merges no longer need to carry uncommitted work.
 

@@ -1,0 +1,12 @@
+{
+  "_comment": "Environment for ALAS processes started on this Mac. Read by .local/alas_env.py, which .local/alas-background.py, .local/run-tests.sh and the planned Rust supervisor all use. {ROOT}, {LOCAL} and {HOME} are replaced at load time. Changes apply after Stop ALAS and Start ALAS.",
+  "env": {
+    "PATH": "{LOCAL}/env/bin:{LOCAL}/platform-tools:/usr/bin:/bin:/usr/sbin:/sbin",
+    "HOME": "{HOME}",
+    "MPLCONFIGDIR": "{LOCAL}/matplotlib",
+    "PYTHONNOUSERSITE": "1",
+    "OMP_NUM_THREADS": "2",
+    "OPENBLAS_NUM_THREADS": "2",
+    "MXNET_CPU_WORKER_NTHREADS": "1"
+  }
+}
