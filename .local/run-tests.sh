@@ -12,4 +12,5 @@ if [[ ! -d $deps/pytest ]]; then
 fi
 (( $# )) || set -- tests -q
 export PYTHONPATH="$deps${PYTHONPATH:+:$PYTHONPATH}"
-exec "$py" "$PWD/.local/alas_env.py" --exec -- -m pytest -p no:cacheprovider "$@"
+# OCR capture stays off in tests so they never write to log/ocr_capture.
+exec "$py" "$PWD/.local/alas_env.py" --exec --set ALAS_OCR_CAPTURE=0 -- -m pytest -p no:cacheprovider "$@"

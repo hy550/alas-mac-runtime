@@ -2,7 +2,9 @@
 
 Usage as a module:  from alas_env import child_environment
 Usage as a script:  python .local/alas_env.py --print
-                    python .local/alas_env.py --exec -- -m pytest tests
+                    python .local/alas_env.py --exec [--set KEY=VALUE ...] -- -m pytest tests
+
+PYTHONPATH from the file is put in front of any PYTHONPATH already set.
 """
 import json
 import os
@@ -22,6 +24,7 @@ DEFAULTS = {
     "OMP_NUM_THREADS": "2",
     "OPENBLAS_NUM_THREADS": "2",
     "MXNET_CPU_WORKER_NTHREADS": "1",
+    "PYTHONPATH": "{LOCAL}/ocr_hook",
 }
 
 
@@ -45,9 +48,13 @@ def load(warn=None):
     return {key: _expand(value) for key, value in data.items()}
 
 
-def child_environment(warn=None):
+def child_environment(warn=None, overrides=None):
     environment = os.environ.copy()
-    environment.update(load(warn))
+    loaded = load(warn)
+    if loaded.get("PYTHONPATH") and environment.get("PYTHONPATH"):
+        loaded["PYTHONPATH"] = loaded["PYTHONPATH"] + os.pathsep + environment["PYTHONPATH"]
+    environment.update(loaded)
+    environment.update(overrides or {})
     return environment
 
 
@@ -61,10 +68,14 @@ if __name__ == "__main__":
         for key, value in load(_warn_stderr).items():
             print("%s=%s" % (key, value))
     elif args[:1] == ["--exec"]:
-        rest = args[1:]
+        rest, overrides = args[1:], {}
+        while rest[:1] == ["--set"] and len(rest) > 1 and "=" in rest[1]:
+            key, value = rest[1].split("=", 1)
+            overrides[key] = value
+            rest = rest[2:]
         if rest[:1] == ["--"]:
             rest = rest[1:]
-        environment = child_environment(_warn_stderr)
+        environment = child_environment(_warn_stderr, overrides)
         python = str(LOCAL / "env/bin/python")
         os.chdir(str(ROOT))
         os.execve(python, [python] + rest, environment)

@@ -1,5 +1,15 @@
 # ALAS on this Mac
 
+## 2026-11-06 (2): ONNX OCR, Phase 0 (hook and capture, still MXNet)
+OCR results are unchanged; MXNet still does all recognition.
+
+- `.local/ocr_hook/sitecustomize.py` is on PYTHONPATH via `.local/alas-env.json`. When `ALAS_OCR_BACKEND` is not `mxnet`, or `ALAS_OCR_CAPTURE=1`, it makes `import module.ocr.al_ocr` load `module/ocr/ocr_backend.py`, which wraps the original AlOcr. With both unset (or backend `mxnet` and capture `0`) it does nothing. No upstream file is edited; `module/ocr/ocr_backend.py` is a new file.
+- Capture is on (`ALAS_OCR_CAPTURE=1`): each OCR batch is saved to `log/ocr_capture/<model>/*.npz` (input images, alphabet, result), capped at 500 MB and 5,000 files per model. These become the golden corpus for checking the ONNX models. Run it for 2-3 days, then set it to `0`.
+- `.local/run-tests.sh` forces capture off. New tests: `tests/ocr/test_ocr_backend.py` (includes a real MXNet OCR through the hook in a fresh process).
+- Takes effect after Stop ALAS and Start ALAS. The ALAS log then shows `OCR backend: mxnet via Mac hook, capture on` at the first OCR.
+
+Rollback: set `ALAS_OCR_CAPTURE` to `0` in `.local/alas-env.json` and restart ALAS (hook becomes inert), or `git revert` this commit.
+
 ## 2026-11-06: 24 h CPU/memory baseline (MXNet OCR)
 Recorded 2026-11-05 02:24 to 2026-11-06 02:22 local by `.local/profile/start-baseline.command`; data in `.local/profile/out/*-20261105-022305.csv`. CPU % is of one core, sampled each minute.
 
