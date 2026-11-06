@@ -1,5 +1,18 @@
 # ALAS on this Mac
 
+## 2026-11-06: 24 h CPU/memory baseline (MXNet OCR)
+Recorded 2026-11-05 02:24 to 2026-11-06 02:22 local by `.local/profile/start-baseline.command`; data in `.local/profile/out/*-20261105-022305.csv`. CPU % is of one core, sampled each minute.
+
+| Process | CPU mean | CPU p95 | RSS median | RSS max |
+|---|---|---|---|---|
+| ALAS scheduler worker | 2.0% | 7.4% | 911 MB | 1,090 MB |
+| All ALAS processes | 3.9% | 9.3% | 1,046 MB | 1,232 MB |
+| MuMu | 18.2% | 59.9% | 163 MB (closed when idle) | 7,001 MB |
+
+122 tasks ran for 7.6 h of wall time and used 1,465 worker CPU-seconds: OpsiHazard1Leveling 39%, Main2 28%, Commission 9%, Restart 4%, everything else under 4% each. The 04:30 worker restart worked (two worker PIDs).
+
+PyO3 plan Phase 0.5 (upper bound for the DroidCast RGB565 decode): 7.6 h of tasks x at most 3.3 frames/s (ScreenshotInterval 0.3) x 2.7 ms (droidcast.py comment, unmeasured) = at most about 243 CPU-seconds, i.e. up to about 17% of task CPU. That does not rule the decode out against the 5% bar, but in absolute terms it is at most about 0.3% of one core averaged over the day, against MuMu's 18%.
+
 ## 2026-11-05 (2): shared launcher environment, test runner, baseline recorder
 Groundwork for the ONNX OCR / Rust supervisor / PyO3 plan; ALAS behaviour is unchanged.
 
