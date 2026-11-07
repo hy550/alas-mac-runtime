@@ -13,3 +13,4 @@ pub mod lock;
 pub mod pidfile;
 pub mod policy;
 pub mod procinfo;
+pub mod supervise;

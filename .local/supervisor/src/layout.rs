@@ -27,6 +27,9 @@ impl Layout {
     pub fn lockfile(&self) -> PathBuf { self.local().join("alas-background.lock") }
     pub fn logfile(&self) -> PathBuf { self.local().join("alas-background.log") }
     pub fn env_file(&self) -> PathBuf { self.local().join("alas-env.json") }
+    /// The watchdog's own {"pid", "created"}, while `supervise` runs.
+    pub fn supervisor_file(&self) -> PathBuf { self.local().join("alas-supervisor.json") }
+    pub fn supervisor_log(&self) -> PathBuf { self.local().join("alas-supervisor.log") }
     pub fn python(&self) -> PathBuf { self.local().join("env/bin/python") }
     pub fn gui(&self) -> PathBuf { self.root.join("gui.py") }
     pub fn running_alas(&self) -> PathBuf { self.root.join("config/runningalas") }

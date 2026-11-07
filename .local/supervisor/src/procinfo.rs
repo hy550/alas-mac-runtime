@@ -6,6 +6,9 @@ use std::collections::HashMap;
 pub struct ProcEntry {
     pub pid: i32,
     pub ppid: i32,
+    /// Process group: gui.py starts a new session, so its whole tree shares
+    /// pgid == gui.py's PID unless a process moves itself out.
+    pub pgid: i32,
     pub uid: u32,
     pub name: String,
     pub start: f64,
@@ -113,6 +116,7 @@ mod imp {
                 bsdinfo(pid).map(|i| ProcEntry {
                     pid,
                     ppid: i.pbi_ppid as i32,
+                    pgid: i.pbi_pgid as i32,
                     uid: i.pbi_uid,
                     name: name(&i),
                     start: i.pbi_start_tvsec as f64 + i.pbi_start_tvusec as f64 / 1000000.0,
@@ -172,7 +176,7 @@ mod imp {
                 let uid = text.lines().find_map(|l| l.strip_prefix("Uid:"))?
                     .split_whitespace().nth(1)?.parse().ok()?;
                 let name = text.lines().find_map(|l| l.strip_prefix("Name:"))?.trim().to_owned();
-                Some(ProcEntry { pid, ppid: f.get(1)?.parse().ok()?, uid, name, start: self.start_time(pid)? })
+                Some(ProcEntry { pid, ppid: f.get(1)?.parse().ok()?, pgid: f.get(2)?.parse().ok()?, uid, name, start: self.start_time(pid)? })
             }).collect()
         }
 
@@ -232,7 +236,7 @@ mod tests {
     }
 
     fn e(pid: i32, ppid: i32) -> ProcEntry {
-        ProcEntry { pid, ppid, uid: 501, name: format!("p{pid}"), start: pid as f64 }
+        ProcEntry { pid, ppid, pgid: 0, uid: 501, name: format!("p{pid}"), start: pid as f64 }
     }
 
     #[test]

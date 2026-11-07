@@ -14,19 +14,39 @@ pub enum Decision {
     GiveUp { restarts: usize },
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Policy {
+    pub backoff: Vec<u64>,
+    pub limit: usize,
+    pub window: f64,
+}
+
+impl Default for Policy {
+    fn default() -> Self {
+        Policy { backoff: BACKOFF.to_vec(), limit: LIMIT, window: WINDOW }
+    }
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct RestartHistory {
     times: Vec<f64>,
+    policy: Policy,
 }
 
 impl RestartHistory {
+    pub fn with_policy(policy: Policy) -> Self {
+        RestartHistory { times: vec![], policy }
+    }
+
     pub fn decide(&mut self, now: f64) -> Decision {
-        self.times.retain(|t| now - t < WINDOW);
+        let window = self.policy.window;
+        self.times.retain(|t| now - t < window);
         let n = self.times.len();
-        if n >= LIMIT {
+        let backoff = &self.policy.backoff;
+        if n >= self.policy.limit || backoff.is_empty() {
             Decision::GiveUp { restarts: n }
         } else {
-            Decision::Restart { wait_secs: BACKOFF[n.min(BACKOFF.len() - 1)] }
+            Decision::Restart { wait_secs: backoff[n.min(backoff.len() - 1)] }
         }
     }
 

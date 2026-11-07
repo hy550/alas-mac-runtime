@@ -1,109 +1,11 @@
 //! start/stop against a fake gui.py on a spare port, in a temporary ALAS folder.
 //! The real ALAS (port 22267) is never touched.
+mod common;
+use common::*;
 use std::net::TcpListener;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::path::Path;
+use std::process::Command;
 use std::time::{Duration, Instant};
-
-const FAKE_GUI: &str = r#"
-import http.server, os, signal, subprocess, sys, threading, time
-port = int(sys.argv[sys.argv.index('--port') + 1])
-mode = open('fake_mode').read().strip() if os.path.exists('fake_mode') else ''
-if mode == 'crash':
-    sys.exit(3)
-if mode == 'ignore-term':
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
-worker = subprocess.Popen([sys.executable, '-c',
-    'import signal, time\n' + ('signal.signal(signal.SIGTERM, signal.SIG_IGN)\n' if mode == 'ignore-term' else '') +
-    'time.sleep(600)'])
-open('worker.pid', 'w').write(str(worker.pid))
-open('fds.txt', 'w').write(' '.join(sorted(os.listdir('/dev/fd'), key=int)))
-open('env.txt', 'w').write(os.environ.get('MARKER', '') + '|' + os.environ.get('PYTHONPATH', ''))
-def on_term(*_):
-    worker.terminate(); worker.wait(); os._exit(0)
-if mode != 'ignore-term':
-    signal.signal(signal.SIGTERM, on_term)
-class H(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200); self.end_headers(); self.wfile.write(b'ok')
-    def log_message(self, *a): pass
-time.sleep(0.5)
-http.server.HTTPServer(('127.0.0.1', port), H).serve_forever()
-"#;
-
-fn real_python() -> PathBuf {
-    if let Ok(root) = std::env::var("ALAS_ROOT") {
-        return Path::new(&root).join(".local/env/bin/python");
-    }
-    let out = Command::new("sh").args(["-c", "command -v python3"]).output().unwrap();
-    PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
-}
-
-struct Fake {
-    root: PathBuf,
-    port: u16,
-}
-
-impl Fake {
-    fn new(name: &str, mode: &str) -> Fake {
-        let root = std::env::temp_dir().join(format!("sup-e2e-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join(".local/env/bin")).unwrap();
-        std::fs::create_dir_all(root.join("config")).unwrap();
-        // A wrapper, not a symlink, so a conda/venv python still finds its own prefix.
-        let wrapper = root.join(".local/env/bin/python");
-        std::fs::write(&wrapper, format!("#!/bin/sh\nexec '{}' \"$@\"\n", real_python().display())).unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
-        std::fs::write(root.join("gui.py"), FAKE_GUI).unwrap();
-        std::fs::write(root.join("fake_mode"), mode).unwrap();
-        std::fs::write(root.join(".local/alas-env.json"),
-                       r#"{"env": {"MARKER": "from-env-file", "PYTHONPATH": "{LOCAL}/ocr_hook"}}"#).unwrap();
-        Fake { root: root.canonicalize().unwrap(), port: free_port() }
-    }
-
-    fn run(&self, args: &[&str]) -> Output {
-        let port = self.port.to_string();
-        let root = self.root.to_string_lossy().into_owned();
-        let mut all = vec!["--root", &root, "--port", &port, "--stop-timeout", "2"];
-        all.extend_from_slice(args);
-        Command::new(env!("CARGO_BIN_EXE_alas-supervisor")).args(&all).output().unwrap()
-    }
-
-    fn worker(&self) -> i32 {
-        std::fs::read_to_string(self.root.join("worker.pid")).unwrap().trim().parse().unwrap()
-    }
-}
-
-impl Drop for Fake {
-    fn drop(&mut self) {
-        let _ = self.run(&["stop"]);
-        let _ = std::fs::remove_dir_all(&self.root);
-    }
-}
-
-fn text(o: &Output) -> String {
-    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
-}
-
-fn alive(pid: i32) -> bool {
-    // A zombie (exited, not yet reaped) counts as gone.
-    use alas_supervisor::procinfo::{ProcProbe, SystemProbe};
-    SystemProbe.start_time(pid).is_some() && !SystemProbe.is_zombie(pid)
-}
-
-fn wait_dead(pid: i32) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < deadline {
-        if !alive(pid) { return true; }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    false
-}
 
 #[test]
 fn start_stop_cycle() {

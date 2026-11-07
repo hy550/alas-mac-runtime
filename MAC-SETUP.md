@@ -1,5 +1,14 @@
 # ALAS on this Mac
 
+## 2026-11-07 (8): Rust supervisor, Phase 3 (watchdog; ALAS still uses the Python launcher)
+`alas-supervisor start --supervised` starts `alas-supervisor supervise <root>/gui.py` in its own session, which starts gui.py as its child. When gui.py exits on its own with a failure (crash, kill, non-zero exit), the watchdog, under the launcher lock: stops gui.py's leftover workers (its descendants and process group, each checked by start time), waits gui.py's back-off (10/30/60/120/300 s, gives up at 5 restarts in an hour), queues the schedulers listed in `config/runningalas` into `config/reloadalas`, and starts gui.py again. A clean exit (gui.py stopped, or its own watchdog gave up) is not restarted. While it waits, the pidfile names the watchdog (its command line contains gui.py), so Stop ALAS from either launcher stops it; a Stop that lands while gui.py has just died also stops it. `status` shows the watchdog PID; `stale`/`recover` count a watchdog from an ended login session as stale and recover in the same mode. Log: `.local/alas-supervisor.log` (rotated at 1 MB).
+
+An independent review found 9 real issues before the Mac run, e.g. Recover or a quick Stop then supervised Start left ALAS stopped (old watchdog still alive), a Stop right after a crash could be undone, Start during the back-off blocked the restart, schedulers could be lost, gui.py's own give-up was overridden. All fixed, each with a test.
+
+2026-11-07 on the Mac: 43 tests pass, 5 repeated runs with no failure (an earlier one-off failure was a test picking a port another app was listening on; tests now skip such ports). Cases: crash -> restart -> orphan worker gone -> schedulers resumed; Stop while running and while waiting; Python Stop ALAS on a supervised ALAS (both moments); give up after the limit; clean exit; SIGTERM to the watchdog; Recover from an ended session; Stop then Start x3. The real ALAS was not touched.
+
+Next: Phase 4, trial `Start/Stop ALAS (Rust).command` shims on the real ALAS (needs a restart of ALAS, so only with Yu's go).
+
 ## 2026-11-07 (7): Rust supervisor, Phase 2 (launcher commands; ALAS still uses the Python launcher)
 `alas-supervisor start [--no-browser] | stop | stale | recover | status | env` now behaves like `alas-background.py` and `Recover ALAS.command`: same lock, pidfile, messages, 35 s readiness wait for HTTP 200, stop by SIGTERM then SIGKILL after 30 s (gui.py and all its descendants, each checked by start time so a reused PID is never signalled), new session, inherited descriptors closed to gui.py (like `close_fds=True`), environment inherited byte for byte plus `.local/alas-env.json`, and `{HOME}` from the passwd entry when HOME is unset. An independent review found 6 real issues before the Mac run (descriptor leak, panic on a non-UTF-8 environment, unnamed gui.py left on a pidfile error, HOME fallback, loose option parsing, test python wrapper); all fixed, each with a test.
 

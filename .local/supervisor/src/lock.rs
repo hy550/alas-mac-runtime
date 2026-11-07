@@ -20,6 +20,7 @@ impl Drop for LockGuard {
 pub enum LockError {
     Io(std::io::Error),
     TimedOut(Duration),
+    Cancelled,
 }
 
 impl std::fmt::Display for LockError {
@@ -27,11 +28,17 @@ impl std::fmt::Display for LockError {
         match self {
             LockError::Io(e) => write!(f, "cannot open the launcher lock: {e}"),
             LockError::TimedOut(d) => write!(f, "another Start/Stop is still running (waited {} s)", d.as_secs()),
+            LockError::Cancelled => write!(f, "cancelled while waiting for the launcher lock"),
         }
     }
 }
 
 pub fn acquire(path: &Path, timeout: Duration) -> Result<LockGuard, LockError> {
+    acquire_while(path, timeout, || true)
+}
+
+/// Like acquire, but gives up with Cancelled as soon as keep_going() is false.
+pub fn acquire_while(path: &Path, timeout: Duration, keep_going: impl Fn() -> bool) -> Result<LockGuard, LockError> {
     let file = OpenOptions::new().create(true).append(true).open(path).map_err(LockError::Io)?;
     let deadline = Instant::now() + timeout;
     loop {
@@ -44,6 +51,9 @@ pub fn acquire(path: &Path, timeout: Duration) -> Result<LockGuard, LockError> {
         }
         if Instant::now() >= deadline {
             return Err(LockError::TimedOut(timeout));
+        }
+        if !keep_going() {
+            return Err(LockError::Cancelled);
         }
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -62,6 +72,7 @@ mod tests {
         let start = Instant::now();
         assert!(matches!(acquire(&path, Duration::from_millis(300)), Err(LockError::TimedOut(_))));
         assert!(start.elapsed() >= Duration::from_millis(300));
+        assert!(matches!(acquire_while(&path, Duration::from_secs(5), || false), Err(LockError::Cancelled)));
         drop(first);
         assert!(acquire(&path, Duration::from_millis(300)).is_ok());
         std::fs::remove_dir_all(&dir).unwrap();
