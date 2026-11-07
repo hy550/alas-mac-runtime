@@ -1,5 +1,8 @@
 # ALAS on this Mac
 
+## 2026-11-07 (3): Core ML / Neural Engine tried for OCR, not adopted
+`.local/ocr-coreml-bench.command` (`dev_tools/ocr_onnx/bench_coreml.py`, log in `.local/profile/out/ocr-coreml-bench.log`) ran all 867 captured batches on the M5 Pro with ONNX Runtime CPU and with the Core ML provider (all units, Neural Engine only, CPU+GPU, ML Program). Text was identical everywhere, but Core ML was slower: median 3.7-3.9 ms per batch vs 2.5 ms on CPU, with 300-450 MB more peak memory and 100-185 ms extra load per model. It saved about 2 ms CPU per batch. Core ML took 46 of 51 nodes in 4 separate pieces, so data goes back and forth to the CPU on every call (the GRU layers stay on CPU), and the image width changes each call. OCR stays on CPU (2 threads).
+
 ## 2026-11-07 (2): ONNX OCR, Phase 2 (ONNX engine and shadow mode, still MXNet)
 ALAS still answers with MXNet; in shadow mode ONNX only runs alongside it for comparison.
 
