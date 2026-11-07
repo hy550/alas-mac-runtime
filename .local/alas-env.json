@@ -9,7 +9,7 @@
     "OPENBLAS_NUM_THREADS": "2",
     "MXNET_CPU_WORKER_NTHREADS": "1",
     "PYTHONPATH": "{LOCAL}/ocr_hook",
-    "ALAS_OCR_BACKEND": "shadow",
-    "ALAS_OCR_CAPTURE": "1"
+    "ALAS_OCR_BACKEND": "onnx",
+    "ALAS_OCR_CAPTURE": "0"
   }
 }

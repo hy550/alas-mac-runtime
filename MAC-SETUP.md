@@ -1,5 +1,12 @@
 # ALAS on this Mac
 
+## 2026-11-07 (4): ALAS switched to ONNX OCR (Phase 4 starts)
+Shadow review (Yu chose to switch after about 3.5 h instead of 3-5 days): shadow mode ran from 00:21 to 03:41 local (ALAS log), 174 OCR batches (111 azur_lane, 63 cnocr) compared between MXNet and ONNX, 0 differences, no shadow errors (`log/ocr_shadow/` was never created; it only appears on a difference, or after 200 batches of one model for `stats.csv`). Together with the 867-batch offline check, ONNX has matched Mac MXNet on every captured batch.
+
+`.local/alas-env.json` now has `ALAS_OCR_BACKEND=onnx` and `ALAS_OCR_CAPTURE=0` (captures would now record ONNX answers, so they no longer serve as an MXNet reference; existing ones stay in `log/ocr_capture`). Takes effect after Stop ALAS and Start ALAS; the log then shows `OCR backend: onnx via Mac hook` and `Loading OCR model (ONNX)` without the MXNet `Loading OCR model` line. MXNet stays installed: any model ONNX cannot load falls back to MXNet with `falling back to MXNet` in the log. Plan: one week on onnx, then Phase 5 (remove MXNet).
+
+Rollback: set `ALAS_OCR_BACKEND` to `shadow` or `mxnet` and restart ALAS.
+
 ## 2026-11-07 (3): Core ML / Neural Engine tried for OCR, not adopted
 `.local/ocr-coreml-bench.command` (`dev_tools/ocr_onnx/bench_coreml.py`, log in `.local/profile/out/ocr-coreml-bench.log`) ran all 867 captured batches on the M5 Pro with ONNX Runtime CPU and with the Core ML provider (all units, Neural Engine only, CPU+GPU, ML Program). Text was identical everywhere, but Core ML was slower: median 3.7-3.9 ms per batch vs 2.5 ms on CPU, with 300-450 MB more peak memory and 100-185 ms extra load per model. It saved about 2 ms CPU per batch. Core ML took 46 of 51 nodes in 4 separate pieces, so data goes back and forth to the CPU on every call (the GRU layers stay on CPU), and the image width changes each call. OCR stays on CPU (2 threads).
 
