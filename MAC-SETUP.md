@@ -1,5 +1,21 @@
 # ALAS on this Mac
 
+## 2026-11-07 (2): ONNX OCR, Phase 2 (ONNX engine and shadow mode, still MXNet)
+ALAS still answers with MXNet (`ALAS_OCR_BACKEND=mxnet`); nothing changes until the backend is switched.
+
+- `module/ocr/onnx_ocr.py` (new): `OnnxOcr`, same constructor and OCR methods as `AlOcr`, same resize, padding, alphabet mask and CTC decoding, with the network run by ONNX Runtime from `bin/onnx_models/`. It refuses a model whose `.params` epoch or SHA-256 does not match `manifest.json`. No mxnet/cnocr import (only the multi-line `ocr()` used by the OCR server needs cnocr's line splitter). `ALAS_OCR_ORT_THREADS` (default 2) and `ALAS_OCR_ORT_ARENA` (default 0) tune it.
+- `module/ocr/ocr_backend.py` gains two values for `ALAS_OCR_BACKEND` in `.local/alas-env.json`:
+  - `shadow`: MXNet answers; ONNX also reads the same images (1 in `ALAS_OCR_SHADOW_SAMPLE`, default every batch). A difference is logged (`OCR shadow ... differs`) and saved to `log/ocr_shadow/<model>/` (100 MB cap); every 200 comparisons a line goes to the ALAS log and `log/ocr_shadow/stats.csv` (batches, differences, ms per batch for each engine). Shadow errors never reach ALAS.
+  - `onnx`: ONNX answers and MXNet is not loaded. If onnxruntime is missing or a model fails the manifest check, that model falls back to MXNet with a warning.
+- `tests/ocr/corpus/`: 197 captured batches with the MXNet answers (see its README). `tests/ocr/test_onnx_ocr.py` checks ONNX gives the same answer for every one, and tests the onnx, fallback and shadow modes. They skip until onnxruntime is installed.
+- `dev_tools/ocr_onnx/bench.py [folder]`: checks and times ONNX on a capture folder for threads 1/2 and arena on/off.
+
+Checked in a Linux copy (MXNet 1.9.1, onnxruntime 1.19.2): all 865 captured batches identical except the known "′"/"，" tie; about 3.7 ms per batch with 2 threads; 16/16 OCR tests pass.
+
+To do on the Mac: run `.local/ocr-onnx-check.command` (installs onnxruntime 1.19.2 into `.local/env`, then `pip check`, the OCR tests and the bench; output in `.local/profile/out/ocr-onnx-check.log`), then set `ALAS_OCR_BACKEND` to `shadow` and restart ALAS.
+
+Rollback: `ALAS_OCR_BACKEND=mxnet` (the default) and restart ALAS, or `git revert` this commit. `pip uninstall onnxruntime` removes the package.
+
 ## 2026-11-07: ONNX OCR, Phase 1 (models converted, not used yet)
 All five cnocr models are converted to ONNX in `bin/onnx_models/` with `manifest.json` (source `.params` and `.onnx` SHA-256). ALAS still uses MXNet; nothing changes at runtime.
 
