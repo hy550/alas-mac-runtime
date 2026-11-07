@@ -7,6 +7,7 @@
 
 pub mod carry;
 pub mod env;
+pub mod launcher;
 pub mod layout;
 pub mod lock;
 pub mod pidfile;

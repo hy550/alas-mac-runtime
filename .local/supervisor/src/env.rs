@@ -50,8 +50,22 @@ pub fn load(root: &Path, file_text: Result<String, std::io::Error>, home: &str) 
     (raw.into_iter().map(|(k, v)| (k, expand(&v, root, home))).collect(), warning)
 }
 
+/// Path.home(): $HOME if set (even empty), else the passwd entry.
+pub fn home() -> String {
+    if let Some(h) = std::env::var_os("HOME") {
+        return h.to_string_lossy().into_owned();
+    }
+    unsafe {
+        let pw = libc::getpwuid(libc::getuid());
+        if pw.is_null() || (*pw).pw_dir.is_null() {
+            return String::new();
+        }
+        std::ffi::CStr::from_ptr((*pw).pw_dir).to_string_lossy().into_owned()
+    }
+}
+
 pub fn load_from_disk(root: &Path) -> (Env, Option<String>) {
-    let home = std::env::var("HOME").unwrap_or_default();
+    let home = home();
     load(root, std::fs::read_to_string(root.join(".local/alas-env.json")), &home)
 }
 
@@ -65,6 +79,27 @@ pub fn child_environment(parent: impl IntoIterator<Item = (String, String)>, mut
     }
     env.extend(loaded);
     env
+}
+
+/// The PYTHONPATH the child gets: the file's in front of the inherited one.
+pub fn merged_pythonpath(mine: &str, theirs: Option<&std::ffi::OsStr>) -> std::ffi::OsString {
+    match theirs {
+        Some(t) if !mine.is_empty() && !t.is_empty() => {
+            let mut v = std::ffi::OsString::from(mine);
+            v.push(":");
+            v.push(t);
+            v
+        }
+        _ => mine.into(),
+    }
+}
+
+/// Apply loaded variables to a Command that otherwise inherits our environment.
+pub fn apply_to(cmd: &mut std::process::Command, mut loaded: Env, inherited_pythonpath: Option<std::ffi::OsString>) {
+    if let Some(mine) = loaded.remove("PYTHONPATH") {
+        cmd.env("PYTHONPATH", merged_pythonpath(&mine, inherited_pythonpath.as_deref()));
+    }
+    cmd.envs(&loaded);
 }
 
 #[cfg(test)]
@@ -106,5 +141,15 @@ mod tests {
         assert_eq!(env["X"], "1");
         assert_eq!(env["KEEP"], "k");
         assert_eq!(child_environment(Vec::new(), loaded)["PYTHONPATH"], "/hook");
+        use std::ffi::OsStr;
+        assert_eq!(merged_pythonpath("/hook", Some(OsStr::new("/old"))), "/hook:/old");
+        assert_eq!(merged_pythonpath("/hook", Some(OsStr::new(""))), "/hook");
+        assert_eq!(merged_pythonpath("/hook", None), "/hook");
+        assert_eq!(merged_pythonpath("", Some(OsStr::new("/old"))), "");
+    }
+
+    #[test]
+    fn home_falls_back_to_passwd() {
+        assert!(!home().is_empty());
     }
 }

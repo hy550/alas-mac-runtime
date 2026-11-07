@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::process::Command;
 
 fn layout() -> Option<Layout> {
-    std::env::var("ALAS_ROOT").ok().map(Layout::new)
+    std::env::var("ALAS_ROOT").ok().and_then(|r| std::path::Path::new(&r).canonicalize().ok()).map(Layout::new)
 }
 
 fn python(layout: &Layout, code: &str) -> String {

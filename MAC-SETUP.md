@@ -1,5 +1,12 @@
 # ALAS on this Mac
 
+## 2026-11-07 (7): Rust supervisor, Phase 2 (launcher commands; ALAS still uses the Python launcher)
+`alas-supervisor start [--no-browser] | stop | stale | recover | status | env` now behaves like `alas-background.py` and `Recover ALAS.command`: same lock, pidfile, messages, 35 s readiness wait for HTTP 200, stop by SIGTERM then SIGKILL after 30 s (gui.py and all its descendants, each checked by start time so a reused PID is never signalled), new session, inherited descriptors closed to gui.py (like `close_fds=True`), environment inherited byte for byte plus `.local/alas-env.json`, and `{HOME}` from the passwd entry when HOME is unset. An independent review found 6 real issues before the Mac run (descriptor leak, panic on a non-UTF-8 environment, unnamed gui.py left on a pidfile error, HOME fallback, loose option parsing, test python wrapper); all fixed, each with a test.
+
+2026-11-07 on the Mac (`.local/supervisor-test.command`): 32 tests pass, including start/stop against a fake gui.py on a spare port, a server that ignores SIGTERM, a server that dies at start, a foreign process on the port, and Rust start -> Python stop and Python start -> Rust stop on the same folder. The real ALAS was not touched. Binary 539 KB.
+
+Not used yet: the .command files still call the Python launcher. Next: Phase 3 (supervise mode).
+
 ## 2026-11-07 (6): Rust supervisor, Phase 1 (crate and pure logic; ALAS unchanged)
 `.local/supervisor/` (Rust, depends only on `libc` and `serde_json`): gui.py's restart back-off (10/30/60/120/300 s, give up at 5 in an hour), the pidfile format and identity check of `alas-background.py`, the same `flock` on `.local/alas-background.lock` (with a timeout), `.local/alas-env.json` loading with `alas_env.py`'s defaults and PYTHONPATH merge, and the `runningalas` -> `reloadalas` carry-over. Commands so far: `status`, `env`.
 
