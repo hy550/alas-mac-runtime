@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "opset": 13,
+  "converter": "dev_tools/ocr_onnx/convert.py",
+  "mxnet_used": "1.9.1",
+  "onnx": "1.17.0",
+  "checked_with_onnxruntime": "1.19.2",
+  "input": "data float32 (batch,1,32,width>=4), pixels/255, right-padded with 0",
+  "output": "prob float32 (width//4*batch, classes) softmax, time-major",
+  "models": {
+    "azur_lane": {
+      "epoch": 15,
+      "source_params_sha256": "4e107680e4bcb4a0577a967207733cd2c8832cfcd94af39c7be449d72937d412",
+      "onnx_sha256": "6d70bc5e02693710c818bab76f50622457bf1838c8b21aadd4af9f1d6404f3f2"
+    },
+    "azur_lane_jp": {
+      "epoch": 20,
+      "source_params_sha256": "11c9ee7ebf91ca896d5b303edc6fdd66bc2da70c7a0a6c88ec38b4d98557ab60",
+      "onnx_sha256": "2338ddc3d3bbc12bc2560d0ef938f856c5196c8a12a44f90a8fed5213e73b2dc"
+    },
+    "cnocr": {
+      "epoch": 39,
+      "source_params_sha256": "118c31cb13c9eb5d34f8c0d9c2781e4529ee0dfdb7ad57416d987845885d386b",
+      "onnx_sha256": "d9e6dca486fafd8a3e1eaee07f8919ab642b37cf50cd48f42c89b2b6b7e517c3"
+    },
+    "jp": {
+      "epoch": 125,
+      "source_params_sha256": "95fce550f57ac00eac4121fb8fbb970896c1b3474d91d9d42bf9cc2d1f4b3c94",
+      "onnx_sha256": "9024c1e67a37ca911e573b7c48e0ee83251dcb71e7c7738aac9eb6b32d771c75"
+    },
+    "tw": {
+      "epoch": 63,
+      "source_params_sha256": "accd092c6b9633b784f502f77b5e7c81b5a87183d53cd6240b1f6b2e25a31fbb",
+      "onnx_sha256": "b94ab6255ccb4965453c169d4043435daf2f74b1c62413bbfd89068e7e0c2f2d"
+    }
+  }
+}

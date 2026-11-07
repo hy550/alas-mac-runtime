@@ -1,5 +1,18 @@
 # ALAS on this Mac
 
+## 2026-11-07: ONNX OCR, Phase 1 (models converted, not used yet)
+All five cnocr models are converted to ONNX in `bin/onnx_models/` with `manifest.json` (source `.params` and `.onnx` SHA-256). ALAS still uses MXNet; nothing changes at runtime.
+
+How: `dev_tools/ocr_onnx/convert.py` translates the saved MXNet graph node by node (Conv, BatchNorm, ReLU, Concat, MaxPool, reshape, bidirectional GRU with gates reordered r,z,n to z,r,n and `linear_before_reset=1`, Gemm, Softmax), opset 13. It ran in a Linux venv with MXNet 1.9.1, onnx 1.17.0 and onnxruntime 1.19.2, so no torch was needed.
+
+Check with `dev_tools/ocr_onnx/compare.py` on the OCR batches captured 2026-11-06/07 (Mac MXNet 1.5.1 results):
+- azur_lane: 545 batches, 633 lines; 633 identical to the Mac result; largest probability difference vs MXNet 8.8e-6.
+- cnocr: 335 batches, 341 lines; 340 identical. The one difference is a low-confidence leading punctuation mark (max prob 0.52, "′" vs "，" before "支援玛丽岛") where MXNet 1.9.1 and ONNX agree with each other but not with Mac MXNet 1.5.1, so it is version-level float noise, not the conversion.
+- azur_lane_jp, jp, tw (not used on CN): the same inputs plus random strips; strings identical to MXNet, largest probability difference 9e-6 / 2.6e-3 / 1.8e-4.
+- Crops narrower than 4 px after resizing fail in both MXNet and ONNX Runtime, so behaviour matches.
+
+Next: Phase 2 adds the OnnxOcr class and onnxruntime to `.local/env`, then shadow mode.
+
 ## 2026-11-06 (2): ONNX OCR, Phase 0 (hook and capture, still MXNet)
 OCR results are unchanged; MXNet still does all recognition.
 
