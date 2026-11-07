@@ -1,0 +1,17 @@
+[package]
+name = "alas-supervisor-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Phase 0 of the Rust supervisor plan: answers two questions before any real code.
+# 1. Does macOS Accessibility (System Events UI scripting) still work when a Rust
+#    binary is the launcher in the process tree?
+# 2. Can Rust compute a process start time that equals psutil's create_time()
+#    exactly, so both launchers agree on the pidfile in .local/alas-background.json?
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+strip = true

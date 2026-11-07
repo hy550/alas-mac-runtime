@@ -1,5 +1,12 @@
 # ALAS on this Mac
 
+## 2026-11-07 (5): Rust supervisor, Phase 0 (spike; ALAS unchanged)
+Started in parallel with the ONNX week. `.local/supervisor-phase0.command` backed up the launcher files to `.local/update-backups/2026-11-07-supervisor/`, installed Rust 1.99.1 with rustup (minimal profile, `~/.cargo` and `~/.rustup` only, PATH not modified) and ran `.local/supervisor-spike` (log: `.local/profile/out/supervisor-phase0.log`).
+- Accessibility: the System Events query worked from a Rust parent, from a Rust parent in a new session, and through Rust -> new session -> Python -> osascript (the ALAS shape), with no permission prompt. So a Rust launcher started from Terminal keeps MuMu window control.
+- Start time: Rust's `proc_pidinfo` value was bit-identical to `psutil.Process.create_time()` for three live processes, and Python accepted a pidfile written by Rust. The reverse check used pid 1 (launchd), which a normal user cannot query, so it failed for that reason only; the spike now uses an own-user process for it.
+
+Next: Phase 1, the `.local/supervisor` crate with pure logic and tests.
+
 ## 2026-11-07 (4): ALAS switched to ONNX OCR (Phase 4 starts)
 Shadow review (Yu chose to switch after about 3.5 h instead of 3-5 days): shadow mode ran from 00:21 to 03:41 local (ALAS log), 174 OCR batches (111 azur_lane, 63 cnocr) compared between MXNet and ONNX, 0 differences, no shadow errors (`log/ocr_shadow/` was never created; it only appears on a difference, or after 200 batches of one model for `stats.csv`). Together with the 867-batch offline check, ONNX has matched Mac MXNet on every captured batch.
 
