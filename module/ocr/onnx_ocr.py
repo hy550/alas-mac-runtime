@@ -84,10 +84,10 @@ def session_options(ort):
     options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     options.inter_op_num_threads = 1
     options.intra_op_num_threads = int(os.environ.get('ALAS_OCR_ORT_THREADS', 2))
-    # Input widths vary from call to call, so memory-pattern planning and the arena only cost
-    # memory (the arena held ~25 MB more for the same speed on the capture set).
+    # Input widths vary from call to call, so memory-pattern planning only costs memory.
+    # The arena stays on: on the Mac it was faster and used ~70 MB less peak memory.
     options.enable_mem_pattern = False
-    options.enable_cpu_mem_arena = os.environ.get('ALAS_OCR_ORT_ARENA', '0') == '1'
+    options.enable_cpu_mem_arena = os.environ.get('ALAS_OCR_ORT_ARENA', '1') == '1'
     return options
 
 

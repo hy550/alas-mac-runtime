@@ -1,9 +1,9 @@
 # ALAS on this Mac
 
 ## 2026-11-07 (2): ONNX OCR, Phase 2 (ONNX engine and shadow mode, still MXNet)
-ALAS still answers with MXNet (`ALAS_OCR_BACKEND=mxnet`); nothing changes until the backend is switched.
+ALAS still answers with MXNet; in shadow mode ONNX only runs alongside it for comparison.
 
-- `module/ocr/onnx_ocr.py` (new): `OnnxOcr`, same constructor and OCR methods as `AlOcr`, same resize, padding, alphabet mask and CTC decoding, with the network run by ONNX Runtime from `bin/onnx_models/`. It refuses a model whose `.params` epoch or SHA-256 does not match `manifest.json`. No mxnet/cnocr import (only the multi-line `ocr()` used by the OCR server needs cnocr's line splitter). `ALAS_OCR_ORT_THREADS` (default 2) and `ALAS_OCR_ORT_ARENA` (default 0) tune it.
+- `module/ocr/onnx_ocr.py` (new): `OnnxOcr`, same constructor and OCR methods as `AlOcr`, same resize, padding, alphabet mask and CTC decoding, with the network run by ONNX Runtime from `bin/onnx_models/`. It refuses a model whose `.params` epoch or SHA-256 does not match `manifest.json`. No mxnet/cnocr import (only the multi-line `ocr()` used by the OCR server needs cnocr's line splitter). `ALAS_OCR_ORT_THREADS` (default 2) and `ALAS_OCR_ORT_ARENA` (default 1) tune it.
 - `module/ocr/ocr_backend.py` gains two values for `ALAS_OCR_BACKEND` in `.local/alas-env.json`:
   - `shadow`: MXNet answers; ONNX also reads the same images (1 in `ALAS_OCR_SHADOW_SAMPLE`, default every batch). A difference is logged (`OCR shadow ... differs`) and saved to `log/ocr_shadow/<model>/` (100 MB cap); every 200 comparisons a line goes to the ALAS log and `log/ocr_shadow/stats.csv` (batches, differences, ms per batch for each engine). Shadow errors never reach ALAS.
   - `onnx`: ONNX answers and MXNet is not loaded. If onnxruntime is missing or a model fails the manifest check, that model falls back to MXNet with a warning.
@@ -12,7 +12,9 @@ ALAS still answers with MXNet (`ALAS_OCR_BACKEND=mxnet`); nothing changes until 
 
 Checked in a Linux copy (MXNet 1.9.1, onnxruntime 1.19.2): all 865 captured batches identical except the known "′"/"，" tie; about 3.7 ms per batch with 2 threads; 16/16 OCR tests pass.
 
-To do on the Mac: run `.local/ocr-onnx-check.command` (installs onnxruntime 1.19.2 into `.local/env`, then `pip check`, the OCR tests and the bench; output in `.local/profile/out/ocr-onnx-check.log`), then set `ALAS_OCR_BACKEND` to `shadow` and restart ALAS.
+On the Mac (2026-11-07, `.local/ocr-onnx-check.command`, log in `.local/profile/out/ocr-onnx-check.log`): onnxruntime 1.19.2 installed into `.local/env` with protobuf 5.29.6, sympy 1.13.3, mpmath, flatbuffers, coloredlogs, humanfriendly; `pip check` clean. ONNX gave the same text as Mac MXNet on all 867 captured batches (including the near-tie that differed on Linux). 2 threads with the arena on: 4.1 ms per batch, 137 MB peak for the test process; arena off used about 70 MB more, 1 thread was about 75% slower. The first test run had 3 failures that were only the tests reading the wrong output stream (ALAS logs to stdout); fixed.
+
+`ALAS_OCR_BACKEND` is now `shadow` in `.local/alas-env.json` (takes effect after Stop ALAS and Start ALAS; the log then shows `OCR backend: shadow via Mac hook`). Plan: 3-5 days of shadow, check `log/ocr_shadow/`, then `onnx` for a week.
 
 Rollback: `ALAS_OCR_BACKEND=mxnet` (the default) and restart ALAS, or `git revert` this commit. `pip uninstall onnxruntime` removes the package.
 

@@ -141,7 +141,8 @@ def run_child(env_extra, files, mode=''):
                          cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=300)
     if out.returncode != 0:
         raise AssertionError(out.stderr[-3000:])
-    return json.loads(out.stdout.strip().splitlines()[-1]), out.stderr
+    # ALAS's logger writes to stdout; the child's last stdout line is its JSON result.
+    return json.loads(out.stdout.strip().splitlines()[-1]), out.stdout + out.stderr
 
 
 def sample_files():
