@@ -1,5 +1,10 @@
 # ALAS on this Mac
 
+## 2026-11-07 (6): Rust supervisor, Phase 1 (crate and pure logic; ALAS unchanged)
+`.local/supervisor/` (Rust, depends only on `libc` and `serde_json`): gui.py's restart back-off (10/30/60/120/300 s, give up at 5 in an hour), the pidfile format and identity check of `alas-background.py`, the same `flock` on `.local/alas-background.lock` (with a timeout), `.local/alas-env.json` loading with `alas_env.py`'s defaults and PYTHONPATH merge, and the `runningalas` -> `reloadalas` carry-over. Commands so far: `status`, `env`.
+
+`.local/supervisor-test.command` builds it with `cargo` and runs the tests (log `.local/profile/out/supervisor-test.log`). 2026-11-07 on the Mac: 15 unit tests and 4 checks against the live Python side (env equals `alas_env.py --print`, defaults equal, same live ALAS PID as `running_process()`, same command line as psutil) all pass; `status` found ALAS PID 56545. Binary 437 KB.
+
 ## 2026-11-07 (5): Rust supervisor, Phase 0 (spike; ALAS unchanged)
 Started in parallel with the ONNX week. `.local/supervisor-phase0.command` backed up the launcher files to `.local/update-backups/2026-11-07-supervisor/`, installed Rust 1.99.1 with rustup (minimal profile, `~/.cargo` and `~/.rustup` only, PATH not modified) and ran `.local/supervisor-spike` (log: `.local/profile/out/supervisor-phase0.log`).
 - Accessibility: the System Events query worked from a Rust parent, from a Rust parent in a new session, and through Rust -> new session -> Python -> osascript (the ALAS shape), with no permission prompt. So a Rust launcher started from Terminal keeps MuMu window control.

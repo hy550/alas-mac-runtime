@@ -1,0 +1,13 @@
+[package]
+name = "alas-supervisor"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Launcher and watchdog for ALAS on this Mac (replaces .local/alas-background.py)"
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+
+[profile.release]
+strip = true
