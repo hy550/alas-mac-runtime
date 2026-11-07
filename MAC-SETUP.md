@@ -1,5 +1,14 @@
 # ALAS on this Mac
 
+## 2026-11-07 (9): Rust supervisor, Phase 4 trial (live ALAS under the Rust watchdog)
+Yu approved a 7-day trial. New: `Start ALAS (Rust).command` (`alas-supervisor start --supervised`) and `Stop ALAS (Rust).command`; both fall back to the Python launcher if `.local/bin/alas-supervisor` is missing. `Recover ALAS.command` (opened by ALAS after a WindowServer crash) now uses `alas-supervisor recover` when the watchdog is running, so ALAS comes back watched; otherwise it does exactly what it did before (backup in `.local/update-backups/2026-11-07-supervisor-trial/`). The Python Start/Stop ALAS commands still work on a watched ALAS.
+
+`.local/supervisor-trial-switch.command` (one-off) built and installed `.local/bin/alas-supervisor` (not in git), stopped the Python-launched ALAS and started it under the watchdog, carrying the running schedulers; if the supervised start fails it falls back to the Python launcher. A review before the switch fixed: no fallback on a failed start, schedulers not queued when stop fails, a pipe in Recover's check, and `status` used as a variable name (read-only in zsh).
+
+Ran 2026-11-07 06:13 local: gui.py PID 60975 under watchdog PID 60974, scheduler `alas` resumed, web UI 200, Recover takes the Rust branch. 14:09 local: still the same PIDs, no watchdog restarts, tasks running, 0 MXNet fallbacks. Log: `.local/profile/out/supervisor-trial.log`; restarts in `.local/alas-supervisor.log`.
+
+To go back: `Stop ALAS (Rust).command`, then `Start ALAS.command`. Review ~2026-11-14; then point the main Start/Stop at the binary with the Python fallback.
+
 ## 2026-11-07 (8): Rust supervisor, Phase 3 (watchdog; ALAS still uses the Python launcher)
 `alas-supervisor start --supervised` starts `alas-supervisor supervise <root>/gui.py` in its own session, which starts gui.py as its child. When gui.py exits on its own with a failure (crash, kill, non-zero exit), the watchdog, under the launcher lock: stops gui.py's leftover workers (its descendants and process group, each checked by start time), waits gui.py's back-off (10/30/60/120/300 s, gives up at 5 restarts in an hour), queues the schedulers listed in `config/runningalas` into `config/reloadalas`, and starts gui.py again. A clean exit (gui.py stopped, or its own watchdog gave up) is not restarted. While it waits, the pidfile names the watchdog (its command line contains gui.py), so Stop ALAS from either launcher stops it; a Stop that lands while gui.py has just died also stops it. `status` shows the watchdog PID; `stale`/`recover` count a watchdog from an ended login session as stale and recover in the same mode. Log: `.local/alas-supervisor.log` (rotated at 1 MB).
 

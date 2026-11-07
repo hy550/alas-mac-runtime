@@ -1,1 +1,3 @@
 test-deps/
+bin/alas-supervisor
+bin/alas-supervisor.new
