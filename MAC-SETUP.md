@@ -1,5 +1,12 @@
 # ALAS on this Mac
 
+## 2026-11-08: Upstream update to 32812193 (installed)
+Merged 14 upstream commits (event shop duplicate-ship/unknown-item fixes, island shop amount, island order speedup click, island season 5 data and templates, [EN] Auto-Search fonts, [JP] OpSi strategic search). HEAD `e606322b`. Yu stopped the scheduler at 00:46 and asked for the update; ALAS was restarted with `Stop/Start ALAS (Rust).command` (watchdog trial kept), scheduler left stopped. Tests: 105 failures, same set as pristine upstream: 101 missing screenshots, 1 new extractor test that fails on case-insensitive APFS (dev tool only), 3 transport-optimizer tests broken by upstream's season 5 data refresh (Island tasks are off here). Mac unittests 58 OK, smoke and pip check clean, settings unchanged.
+
+Also fixed: `Recover ALAS.command` had lost its exec bit in the Phase 4 trial commit, so ALAS could not have opened it after a WindowServer crash; restored (`e5413ce5`).
+
+Backup and rollback: `.local/update-backups/2026-11-08-32812193/`. Gameplay unverified until the next live task.
+
 ## 2026-11-07 (9): Rust supervisor, Phase 4 trial (live ALAS under the Rust watchdog)
 Yu approved a 7-day trial. New: `Start ALAS (Rust).command` (`alas-supervisor start --supervised`) and `Stop ALAS (Rust).command`; both fall back to the Python launcher if `.local/bin/alas-supervisor` is missing. `Recover ALAS.command` (opened by ALAS after a WindowServer crash) now uses `alas-supervisor recover` when the watchdog is running, so ALAS comes back watched; otherwise it does exactly what it did before (backup in `.local/update-backups/2026-11-07-supervisor-trial/`). The Python Start/Stop ALAS commands still work on a watched ALAS.
 
