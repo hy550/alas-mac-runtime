@@ -1,5 +1,10 @@
 # ALAS on this Mac
 
+## 2026-11-09: Upstream update to 5cd3db7f (installed)
+Merged 6 upstream commits (device text-input backends: adb input, adb clipboard, FastInputIME, with equipment codes moved onto them; [EN] font asset updates; `war_archives_20230817_cn`; GUI whitespace). HEAD `145d4c09`, clean merge, no new dependencies. Installed at 13:07 while the scheduler was waiting for `Reward` (13:36:51) with the emulator closed; restarted with `Stop/Start ALAS (Rust).command` plus `config/reloadalas`, scheduler `alas` resumed under the watchdog (gui.py PID 22702, watchdog 22701, web UI 200). Tests: 2046 passed / 105 failed, the same 105 as pristine upstream and as the 2026-11-08 update (101 missing screenshots, 1 APFS-case extractor test, 3 transport-optimizer tests; Island is off here). Mac unittests 58 OK, smoke and pip check clean, settings unchanged, all local fixes present.
+
+Backup and rollback: `.local/update-backups/2026-11-09-5cd3db7f/`. Gameplay unverified until the next live task.
+
 ## 2026-11-08: Upstream update to 32812193 (installed)
 Merged 14 upstream commits (event shop duplicate-ship/unknown-item fixes, island shop amount, island order speedup click, island season 5 data and templates, [EN] Auto-Search fonts, [JP] OpSi strategic search). HEAD `e606322b`. Yu stopped the scheduler at 00:46 and asked for the update; ALAS was restarted with `Stop/Start ALAS (Rust).command` (watchdog trial kept), scheduler left stopped. Tests: 105 failures, same set as pristine upstream: 101 missing screenshots, 1 new extractor test that fails on case-insensitive APFS (dev tool only), 3 transport-optimizer tests broken by upstream's season 5 data refresh (Island tasks are off here). Mac unittests 58 OK, smoke and pip check clean, settings unchanged.
 
