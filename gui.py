@@ -90,6 +90,9 @@ RESTART_BACKOFF = (10, 30, 60, 120, 300)
 RESTART_LIMIT = 5
 RESTART_WINDOW = 3600
 STOP_TIMEOUT = 20
+# Seconds between scans for the web server's descendants. A scan walks every
+# process on the machine (about 14 ms on this Mac), so it is not done each second.
+DESCENDANT_SCAN_INTERVAL = 30
 
 
 def resume_running_alas(running="./config/runningalas", reload="./config/reloadalas"):
@@ -130,6 +133,42 @@ def get_descendants(pid):
     try:
         import psutil
         return psutil.Process(pid).children(recursive=True)
+    except Exception:
+        return []
+
+
+def get_group_orphans(since):
+    """
+    Find what a dead web server left behind without having watched it closely:
+    processes in our process group that are neither below nor above us and
+    started at or after `since`. A scheduler worker started after the last
+    get_descendants() scan is found this way.
+
+    Args:
+        since (float): Unix time the web server was started.
+
+    Returns:
+        list[psutil.Process]: Empty if unavailable, e.g. no process groups on Windows.
+    """
+    try:
+        import psutil
+        me = psutil.Process()
+        # Never our own children, ourselves, or whatever launched us
+        mine = {proc.pid for proc in me.children(recursive=True) + me.parents()}
+        mine.add(me.pid)
+        group = os.getpgrp()
+        orphans = []
+        for proc in psutil.process_iter(["create_time"]):
+            created = proc.info["create_time"]
+            if proc.pid in mine or created is None or created < since:
+                continue
+            try:
+                if os.getpgid(proc.pid) != group:
+                    continue
+            except OSError:
+                continue
+            orphans.append(proc)
+        return orphans
     except Exception:
         return []
 
@@ -189,6 +228,9 @@ def run_with_reload():
         process.start()
         unexpected = False
         descendants = []
+        # 1s of slack for clock granularity
+        started = time.time() - 1
+        ticks = 0
         while not state["should_exit"]:
             try:
                 b = event.wait(1)
@@ -199,7 +241,11 @@ def run_with_reload():
                 process.kill()
                 break
             elif process.is_alive():
-                descendants = get_descendants(process.pid) or descendants
+                # About one loop per second. Anything started between two scans
+                # is picked up by get_group_orphans() if the web server dies.
+                if ticks % DESCENDANT_SCAN_INTERVAL == 0:
+                    descendants = get_descendants(process.pid) or descendants
+                ticks += 1
                 continue
             else:
                 unexpected = True
@@ -213,7 +259,8 @@ def run_with_reload():
 
         # Web server exited without a restart request and without being asked to stop
         logger.warning(f"Web server exited unexpectedly, exitcode={process.exitcode}")
-        kill_orphans(descendants)
+        known = {proc.pid for proc in descendants}
+        kill_orphans(descendants + [proc for proc in get_group_orphans(started) if proc.pid not in known])
         now = time.time()
         restarts = [t for t in restarts if now - t < RESTART_WINDOW]
         if len(restarts) >= RESTART_LIMIT:

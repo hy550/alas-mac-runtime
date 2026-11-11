@@ -1,5 +1,16 @@
 # ALAS on this Mac
 
+## 2026-11-11: gui.py scans for worker processes every 30 s instead of every second
+An efficiency review (raw data in `.local/profile/out/efficiency-snapshot-2026-11-11.txt` and `efficiency-snapshot-active-2026-11-11.txt`) found the `gui.py` launcher using 1.5-1.7% of a core around the clock, more than the scheduler worker's average. Its watch loop (`run_with_reload`, added 2026-10-21 in `fcc84923`) listed every process on the Mac once a second with psutil (about 14 ms each time, about 790 processes) to remember the web server's children.
+
+- `gui.py`: the scan now runs on the first loop and then every `DESCENDANT_SCAN_INTERVAL` (30) loops, about one loop per second.
+- So that a scheduler worker started between two scans is still stopped when the web server dies, `get_group_orphans()` runs once at that moment: it returns processes in gui.py's process group that started after the web server and are neither below nor above gui.py. Both launchers start gui.py in its own session, so that group holds only gui.py and what it started. On Windows (no process groups) it returns nothing and the 30 s scan is all there is.
+- `tests/device/test_gui_watchdog.py`: 3 new tests (scan count, orphans found between scans are killed once each, real process-group sweep).
+
+Takes effect after Stop ALAS and Start ALAS; until then the running gui.py keeps the old loop. To undo: `git revert` this commit and restart ALAS. Expected: gui.py's CPU time grows by about 1 minute a day instead of about 24.
+
+Other findings of the review (nothing changed for these): the MuMu VM used 143% of a core, 5.7 GB and 28-48% GPU during Main2; Android's display mode was 200 fps although MuMu's `vm.json` says 60 and the game is set to 60; the emulator starts 13-34 times a day, mostly for visits of about 80 s.
+
 ## 2026-11-09: Upstream update to 5cd3db7f (installed)
 Merged 6 upstream commits (device text-input backends: adb input, adb clipboard, FastInputIME, with equipment codes moved onto them; [EN] font asset updates; `war_archives_20230817_cn`; GUI whitespace). HEAD `145d4c09`, clean merge, no new dependencies. Installed at 13:07 while the scheduler was waiting for `Reward` (13:36:51) with the emulator closed; restarted with `Stop/Start ALAS (Rust).command` plus `config/reloadalas`, scheduler `alas` resumed under the watchdog (gui.py PID 22702, watchdog 22701, web UI 200). Tests: 2046 passed / 105 failed, the same 105 as pristine upstream and as the 2026-11-08 update (101 missing screenshots, 1 APFS-case extractor test, 3 transport-optimizer tests; Island is off here). Mac unittests 58 OK, smoke and pip check clean, settings unchanged, all local fixes present.
 
