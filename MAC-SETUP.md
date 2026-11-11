@@ -1,5 +1,10 @@
 # ALAS on this Mac
 
+## 2026-11-11: Upstream update to c3bebbe6 (installed)
+Merged 2 upstream commits ([EN] OpSi `SELECT_DANGEROUS` / `SELECT_STRONGHOLD` font assets and their areas in `module/os/assets.py`). HEAD `4fde1bad`, clean merge, no new dependencies, `module/os_handler/assets.py` untouched. Yu stopped the scheduler at 12:29 and asked for the update; ALAS was restarted at 12:31 under the Rust watchdog (`Stop/Start ALAS (Rust).command`, supervisor PID 28863, gui.py 28864, web UI 200) and the scheduler left stopped. Tests: 2051 passed / 105 failed, the same 105 as pristine upstream and the previous two updates. Mac unittests 60 OK, smoke and pip check clean, settings unchanged, all local fixes present.
+
+Backup and rollback: `.local/update-backups/2026-11-11-c3bebbe6/`. Gameplay unverified until the next live task.
+
 ## 2026-11-11: gui.py scans for worker processes every 30 s instead of every second
 An efficiency review (raw data in `.local/profile/out/efficiency-snapshot-2026-11-11.txt` and `efficiency-snapshot-active-2026-11-11.txt`) found the `gui.py` launcher using 1.5-1.7% of a core around the clock, more than the scheduler worker's average. Its watch loop (`run_with_reload`, added 2026-10-21 in `fcc84923`) listed every process on the Mac once a second with psutil (about 14 ms each time, about 790 processes) to remember the web server's children.
 
