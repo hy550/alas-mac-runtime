@@ -1,5 +1,10 @@
 # ALAS on this Mac
 
+## 2026-11-11 (2): Upstream update to 65ab6107 (installed)
+Merged 5 upstream commits (island season namespaces and config migration, island seasonal data split into `module/island/season_data.py`, island recipe position refresh fix, island i18n/help). HEAD `3c7da4a4`, clean merge, no new dependencies, `module/os_handler/assets.py` untouched. The scheduler was already stopped (no `config/runningalas`, no worker process); ALAS was restarted at 22:04 with `Stop/Start ALAS (Rust).command` (supervisor PID 36782, gui.py 36783, web UI 200) and the scheduler left stopped. Tests: 2078 passed / 102 failed, the same 102 as pristine upstream (101 missing screenshots, 1 APFS-case extractor test); the 3 transport-optimizer failures from earlier updates are fixed upstream. Mac unittests 60 OK, smoke and pip check clean, settings unchanged (tracked `config/template.json` updated by upstream), all local fixes present.
+
+Backup and rollback: `.local/update-backups/2026-11-11-65ab6107/`. Gameplay unverified until the next live task.
+
 ## 2026-11-11: Upstream update to c3bebbe6 (installed)
 Merged 2 upstream commits ([EN] OpSi `SELECT_DANGEROUS` / `SELECT_STRONGHOLD` font assets and their areas in `module/os/assets.py`). HEAD `4fde1bad`, clean merge, no new dependencies, `module/os_handler/assets.py` untouched. Yu stopped the scheduler at 12:29 and asked for the update; ALAS was restarted at 12:31 under the Rust watchdog (`Stop/Start ALAS (Rust).command`, supervisor PID 28863, gui.py 28864, web UI 200) and the scheduler left stopped. Tests: 2051 passed / 105 failed, the same 105 as pristine upstream and the previous two updates. Mac unittests 60 OK, smoke and pip check clean, settings unchanged, all local fixes present.
 
