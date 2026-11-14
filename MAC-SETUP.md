@@ -1,5 +1,10 @@
 # ALAS on this Mac
 
+## 2026-11-14: Upstream update to 1ed81bac (installed)
+Merged 8 upstream commits (island order click mechanism, island production/exchange/dock/recipe fixes, TW island season i18n, war_archives auto-search menu close). HEAD `12350926`, clean merge, no new dependencies, `module/os_handler/assets.py` untouched. Tests: 2092 passed / 105 failed, identical failing set to pristine upstream (104 `ScreenshotNotFound`, 1 APFS-case extractor test). Mac unittest set 60 OK, smoke OK, pip check clean. Scheduler was stopped and stays stopped; the server was restarted with the Rust launchers (`Stop/Start ALAS (Rust).command`) so the watchdog stays in place; plain `Start ALAS.command` starts gui.py without it.
+
+Backup and rollback: `.local/update-backups/2026-11-14-1ed81bac/`. Gameplay unverified until the next live task.
+
 ## 2026-11-11 (2): Upstream update to 65ab6107 (installed)
 Merged 5 upstream commits (island season namespaces and config migration, island seasonal data split into `module/island/season_data.py`, island recipe position refresh fix, island i18n/help). HEAD `3c7da4a4`, clean merge, no new dependencies, `module/os_handler/assets.py` untouched. The scheduler was already stopped (no `config/runningalas`, no worker process); ALAS was restarted at 22:04 with `Stop/Start ALAS (Rust).command` (supervisor PID 36782, gui.py 36783, web UI 200) and the scheduler left stopped. Tests: 2078 passed / 102 failed, the same 102 as pristine upstream (101 missing screenshots, 1 APFS-case extractor test); the 3 transport-optimizer failures from earlier updates are fixed upstream. Mac unittests 60 OK, smoke and pip check clean, settings unchanged (tracked `config/template.json` updated by upstream), all local fixes present.
 
