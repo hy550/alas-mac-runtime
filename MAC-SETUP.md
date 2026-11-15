@@ -1,5 +1,19 @@
 # ALAS on this Mac
 
+## 2026-11-15: MXNet OCR removed from the code (ONNX OCR, Phase 5)
+Log check for the ONNX week: in the ALAS logs from the switch (2026-11-07 04:15 log time) to 2026-11-15, 25 worker starts all show `OCR backend: onnx via Mac hook`, with 387 `Loading OCR model (ONNX)` lines, 0 `falling back to MXNet`, no MXNet model load and no error in `onnx_ocr.py` or `ocr_backend.py` (also none under `log/error/`). The only `falling back to MXNet` lines are from the fallback unit test (`log/2026-11-07_-c.txt`).
+
+Changed (no upstream file is edited):
+- `module/ocr/ocr_backend.py`: the `mxnet` and `shadow` backends and the per-model MXNet fallback are gone. `AlOcr` is now a thin subclass of `OnnxOcr` (it only adds capture). `ALAS_OCR_BACKEND` stays, with `onnx` as the default and only value; any other value logs a warning and uses onnx. A model ONNX cannot load now logs `OCR model ... cannot load in ONNX` and raises instead of falling back.
+- `.local/ocr_hook/sitecustomize.py`: the hook is always on when `.local/ocr_hook` is on PYTHONPATH (it used to do nothing for `mxnet` or an unset backend).
+- `module/ocr/onnx_ocr.py`: the multi-line `ocr()` (only the OCR server uses it) has its own copy of cnocr's `line_split` (checked identical to cnocr's on 4,116 generated pages), so nothing in the Mac OCR path imports cnocr or mxnet.
+- `MXNET_CPU_WORKER_NTHREADS` removed from `.local/alas-env.json` and from the built-in defaults in `.local/alas_env.py` and `.local/supervisor/src/env.rs`. The installed `.local/bin/alas-supervisor` still has the old default list, which is only used if the JSON file is unreadable and only adds that unused variable.
+- `tests/ocr/`: the MXNet end-to-end, fallback and shadow tests are replaced by ONNX ones (hook always active, capture through the hook, retired backend names warn and use onnx, a missing model fails without importing MXNet, `line_split`). Two tests compare against cnocr and skip once it is uninstalled.
+
+Not changed: mxnet, cnocr and gluoncv are still installed in `.local/env` (unused, never imported by ALAS), and `bin/cnocr_models/` must stay: the ONNX engine reads `label_cn.txt` there and checks the `.params` hash against `bin/onnx_models/manifest.json`. `dev_tools/ocr_onnx/convert.py` and `compare.py` still need MXNet, but they run in a separate Linux venv, only when upstream changes the cnocr weights.
+
+Takes effect for each ALAS process started after this change (the daily worker restart, or Stop ALAS and Start ALAS); behaviour is the same as the past week on onnx. Rollback: `git revert` this commit, or, while mxnet and cnocr are still installed, remove `{LOCAL}/ocr_hook` from PYTHONPATH in `.local/alas-env.json` to run upstream's MXNet OCR; then restart ALAS.
+
 ## 2026-11-14: Upstream update to 1ed81bac (installed)
 Merged 8 upstream commits (island order click mechanism, island production/exchange/dock/recipe fixes, TW island season i18n, war_archives auto-search menu close). HEAD `12350926`, clean merge, no new dependencies, `module/os_handler/assets.py` untouched. Tests: 2092 passed / 105 failed, identical failing set to pristine upstream (104 `ScreenshotNotFound`, 1 APFS-case extractor test). Mac unittest set 60 OK, smoke OK, pip check clean. Scheduler was stopped and stays stopped; the server was restarted with the Rust launchers (`Stop/Start ALAS (Rust).command`) so the watchdog stays in place; plain `Start ALAS.command` starts gui.py without it.
 

@@ -23,7 +23,6 @@ DEFAULTS = {
     "PYTHONNOUSERSITE": "1",
     "OMP_NUM_THREADS": "2",
     "OPENBLAS_NUM_THREADS": "2",
-    "MXNET_CPU_WORKER_NTHREADS": "1",
     "PYTHONPATH": "{LOCAL}/ocr_hook",
 }
 

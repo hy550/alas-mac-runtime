@@ -1,22 +1,16 @@
 """Mac-local OCR backend hook for ALAS (see MAC-SETUP.md, "ONNX OCR").
 
-The launcher puts .local/ocr_hook on PYTHONPATH, so Python imports this file at
-start-up in every ALAS process. When ALAS_OCR_BACKEND is set to something other
-than "mxnet", or ALAS_OCR_CAPTURE is "1", it makes `import module.ocr.al_ocr`
-load module/ocr/ocr_backend.py instead. Otherwise it does nothing, and ALAS runs
-exactly as upstream. No upstream file is edited.
+The launcher puts .local/ocr_hook on PYTHONPATH (.local/alas-env.json), so
+Python imports this file at start-up in every ALAS process. It makes
+`import module.ocr.al_ocr` load module/ocr/ocr_backend.py (OCR on ONNX Runtime)
+instead of upstream's MXNet/cnocr module. No upstream file is edited: without
+this folder on PYTHONPATH, ALAS imports module/ocr/al_ocr.py exactly as
+upstream, which needs mxnet and cnocr installed.
 """
-import os
 import sys
 
 TARGET = "module.ocr.al_ocr"
 SHIM = "module.ocr.ocr_backend"
-
-
-def hook_wanted(environ=os.environ):
-    backend = environ.get("ALAS_OCR_BACKEND", "").strip().lower()
-    capture = environ.get("ALAS_OCR_CAPTURE", "").strip() == "1"
-    return (backend not in ("", "mxnet")) or capture
 
 
 class _AliasLoader:
@@ -39,9 +33,8 @@ class OcrBackendFinder:
 
 
 def install():
-    if not any(isinstance(finder, OcrBackendFinder) for finder in sys.meta_path):
+    if not any(type(finder).__name__ == "OcrBackendFinder" for finder in sys.meta_path):
         sys.meta_path.insert(0, OcrBackendFinder())
 
 
-if hook_wanted():
-    install()
+install()

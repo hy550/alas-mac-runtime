@@ -4,7 +4,7 @@ cnocr-compatible OCR on ONNX Runtime, for this Mac install (see MAC-SETUP.md).
 OnnxOcr has the same constructor and OCR methods as module/ocr/al_ocr.py AlOcr,
 and copies its preprocessing, padding, alphabet masking and CTC decoding, so it
 returns the same strings. Only the network runs in ONNX Runtime instead of MXNet.
-It does not import mxnet or cnocr (except `ocr()`, which needs cnocr's line_split).
+It does not import mxnet or cnocr; `line_split` below is a copy of cnocr's.
 
 Models: bin/onnx_models/<name>.onnx, made by dev_tools/ocr_onnx/convert.py, and
 bin/onnx_models/manifest.json, which ties each one to the epoch and SHA-256 of
@@ -56,6 +56,87 @@ def ctc_label(p):
             continue
         ret.append(c2)
     return ret
+
+
+def line_split(image, split_threshold=0, blank=True):
+    """
+    Split a multi-line image into rows of text: [[row image, (x1, y1, x2, y2)], ...].
+
+    Copied from cnocr 1.2.x cnocr/line_split.py (Apache License 2.0) so that
+    `ocr()` works without cnocr and MXNet installed. Logic unchanged.
+    """
+    from PIL import Image
+    if not isinstance(image, Image.Image):
+        if isinstance(image, np.ndarray):
+            image = Image.fromarray(image)
+        else:
+            raise TypeError
+    table = [1] * 145 + [0] * (256 - 145)  # dark pixels on a white background count as text
+    bn_mat = np.array(image.convert('L').point(table, '1'))
+    h, pic_len = bn_mat.shape
+    project = np.sum(bn_mat, 1)
+    pos = np.where(project <= split_threshold)[0]
+    if len(pos) == 0 or pos[0] != 0:
+        pos = np.insert(pos, 0, 0)
+    if pos[-1] != len(project):
+        pos = np.append(pos, len(project))
+    diff = np.diff(pos)
+
+    if len(diff) == 0:
+        return [[np.array(image), (0, 0, pic_len, h)]]
+
+    width = np.max(diff)
+    coordinate = list(zip(pos[:-1], pos[1:]))
+    info = list(zip(diff, coordinate))
+    info = list(filter(lambda x: x[0] > 10, info))
+
+    split_pos = []
+    temp = []
+    for pos_info in info:
+        if width - 2 <= pos_info[0] <= width:
+            if temp:
+                split_pos.append(temp.pop(0))
+            split_pos.append(pos_info)
+        elif pos_info[0] < width - 2:
+            temp.append(pos_info)
+            if len(temp) > 1:
+                s, e = temp[0][1][0], temp[1][1][1]
+                if e - s <= width + 2:
+                    temp = [(e - s, (s, e))]
+                else:
+                    split_pos.append(temp.pop(0))
+    if temp:
+        split_pos.append(temp[0])
+
+    line_res = []
+    if blank:  # keep up to 2 px of the blank rows above and below each line
+        if len(split_pos) == 1:
+            pos_info = split_pos[0][1]
+            ymin, ymax = max(0, pos_info[0] - 2), min(h, pos_info[1] + 2)
+            return [[np.array(image.crop((0, ymin, pic_len, ymax))), (0, ymin, pic_len, ymax)]]
+
+        length = len(split_pos)
+        for i in range(length):
+            if i == 0:
+                next_info = split_pos[i + 1]
+                margin = min(next_info[1][0] - split_pos[i][1][1], 2)
+                ymin, ymax = max(0, split_pos[i][1][0] - margin), split_pos[i][1][1] + margin
+            elif i == length - 1:
+                pre_info = split_pos[i - 1]
+                margin = min(split_pos[i][1][0] - pre_info[1][1], 2)
+                ymin, ymax = split_pos[i][1][0] - margin, min(h, split_pos[i][1][1] + margin)
+            else:
+                next_info = split_pos[i + 1]
+                pre_info = split_pos[i - 1]
+                margin = min(split_pos[i][1][0] - pre_info[1][1], next_info[1][0] - split_pos[i][1][0], 2)
+                ymin, ymax = split_pos[i][1][0] - margin, split_pos[i][1][1] + margin
+            box = (0, ymin, pic_len, ymax)
+            line_res.append([np.array(image.crop(box)), box])
+    else:
+        for pos_info in split_pos:
+            box = (0, pos_info[1][0], pic_len, pos_info[1][1])
+            line_res.append([np.array(image.crop(box)), box])
+    return line_res
 
 
 _manifest_cache = {}
@@ -206,7 +287,6 @@ class OnnxOcr:
 
     def ocr(self, img_fp):
         self._ensure_loaded()
-        from cnocr.line_split import line_split  # only multi-line OCR needs cnocr
         img = self._read(img_fp, color=True)
         if min(img.shape[0], img.shape[1]) < 2:
             return ''

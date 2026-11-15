@@ -1,6 +1,6 @@
 #!/bin/bash
-# ONNX OCR Phase 2 on this Mac: install onnxruntime into .local/env, then test and time it.
-# Safe to run while ALAS is running; ALAS keeps using MXNet until ALAS_OCR_BACKEND is changed.
+# ONNX OCR on this Mac: make sure onnxruntime is in .local/env, then test and time it.
+# Safe to run while ALAS is running; it only reads the models and the test corpus.
 # Output is also saved to .local/profile/out/ocr-onnx-check.log.
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p .local/profile/out

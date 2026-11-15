@@ -6,14 +6,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Keep identical to DEFAULTS in .local/alas_env.py (a test on the Mac checks it).
-pub const DEFAULTS: [(&str, &str); 8] = [
+pub const DEFAULTS: [(&str, &str); 7] = [
     ("PATH", "{LOCAL}/env/bin:{LOCAL}/platform-tools:/usr/bin:/bin:/usr/sbin:/sbin"),
     ("HOME", "{HOME}"),
     ("MPLCONFIGDIR", "{LOCAL}/matplotlib"),
     ("PYTHONNOUSERSITE", "1"),
     ("OMP_NUM_THREADS", "2"),
     ("OPENBLAS_NUM_THREADS", "2"),
-    ("MXNET_CPU_WORKER_NTHREADS", "1"),
     ("PYTHONPATH", "{LOCAL}/ocr_hook"),
 ];
 
