@@ -1,5 +1,10 @@
 # ALAS on this Mac
 
+## 2026-11-18: Upstream update to d01f18b0 (installed)
+Merged 13 upstream commits (island dock/shop/restaurant/production fixes with the new `business_grade` waitress option and a lower production schedule priority, [JP] OpSi adaptability assets, Battle UI Angel assets, duplicate-tap fix after mob move confirmation, camera offset fix, plate shop T1 template, `EmulatorInstanceBase` equality fix, psutil/websockets imports made lazy). HEAD `7aae65ce`, clean merge, no new dependencies. Upstream edited `module/os_handler/assets.py` (JP adaptability lines only); the hand-added `OPERATION_INFO_CHECK` line is still there. Tests: 2124 passed / 106 failed, the same 106 as pristine upstream (104 `ScreenshotNotFound`, the APFS-case extractor test, and `test_old_worker_setting_values_are_migrated`, which fails upstream because upstream commented out that redirect). Mac unittests 60 OK, smoke and pip check clean, settings unchanged, all local fixes present.
+
+The scheduler was stopped (the web log shows the worker exiting at 12:09:31); the server was restarted with the Rust launchers (supervisor PID 9318, gui.py 9319, web UI 200) and the scheduler left stopped. The MuMu instance that was running was not touched. Backup and rollback: `.local/update-backups/2026-11-18-d01f18b0/`. Gameplay unverified until the next live task.
+
 ## 2026-11-15: MXNet OCR removed from the code (ONNX OCR, Phase 5)
 Log check for the ONNX week: in the ALAS logs from the switch (2026-11-07 04:15 log time) to 2026-11-15, 25 worker starts all show `OCR backend: onnx via Mac hook`, with 387 `Loading OCR model (ONNX)` lines, 0 `falling back to MXNet`, no MXNet model load and no error in `onnx_ocr.py` or `ocr_backend.py` (also none under `log/error/`). The only `falling back to MXNet` lines are from the fallback unit test (`log/2026-11-07_-c.txt`).
 
