@@ -1,5 +1,8 @@
 # ALAS on this Mac
 
+## 2026-11-24: Upstream update to a868d2ab (installed)
+Merged 4 upstream commits (VERITAS coalition event: `module/coalition` assets/ui, `page_coalition` now checks `VERITAS_COALITION_CHECK`, config/i18n regeneration). HEAD `81839c8e`, clean merge, no device/dependency changes; uncommitted local work applied unchanged. Scheduler was idle (Reward due 00:00:12); Stop/Start ALAS with `reloadalas` (PID 10059, web UI 200, scheduler resumed). Tests: 2136 passed / 105 failed, all `ScreenshotNotFound`. Mac unittests 60 OK, smoke and pip check clean. Backup and rollback: `.local/update-backups/2026-11-24-a868d2ab/`. Gameplay unverified until the next live task.
+
 ## 2026-11-22: Upstream update to 96a96dfd (installed)
 Merged 9 upstream commits ([TW] STRATEGIC_SEARCH_DEVICE_* and MISSION_CHECKOUT assets, ja-JP translations, LuaLoader server alias fix, pytest `pyproject.toml` and `tests/conftest.py`). HEAD `2db87b02`. One conflict, `module/config/i18n/ja-JP.json` (`Optimization.WhenTaskQueueEmpty`), resolved by keeping upstream's Japanese name/options plus the Mac emulator help text and `close_emulator`. The server was running and the scheduler stopped; restarted with `Stop/Start ALAS (Rust).command` (supervisor PID 15336, gui.py 15337, web UI 200), scheduler left stopped. Tests: 2136 passed / 105 failed, all 105 `ScreenshotNotFound`. Mac unittests 60 OK, smoke and pip check clean, settings unchanged, all local fixes present. Backup and rollback: `.local/update-backups/2026-11-22-96a96dfd/`. Gameplay unverified until the next live task.
 
