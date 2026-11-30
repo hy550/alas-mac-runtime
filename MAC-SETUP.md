@@ -1,5 +1,9 @@
 # ALAS on this Mac
 
+## 2026-11-30 upstream update (34f3e231)
+
+Installed official upstream 34f3e231 (1 commit: island BUSINESS_NAME_AREA EN fix) as merge 55f17314. Scheduler was stopped; server restarted (PID 44824). Mac tests 60 OK; local fixes intact; gameplay unverified. Backup: `.local/update-backups/2026-11-30-34f3e231/`.
+
 ## 2026-11-29 upstream update (26ac6513)
 
 Merged official upstream 26ac6513 (13 commits: island restaurant/dock/recipe fixes, UI measurement cache, OpSi `_zone_select_offset` 350) into mac-local as 3c11d9ba. Installed and activated while the scheduler idled before Reward; web UI PID 9655. 2248 tests passed, 116 failed identically to pristine upstream (missing screenshot fixtures). Mac unittests OK. Gameplay unverified until the next live task. Details: `.local/update-backups/2026-11-29-26ac6513/`.
