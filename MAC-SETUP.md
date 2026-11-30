@@ -1,5 +1,9 @@
 # ALAS on this Mac
 
+## 2026-11-29 upstream update (26ac6513)
+
+Merged official upstream 26ac6513 (13 commits: island restaurant/dock/recipe fixes, UI measurement cache, OpSi `_zone_select_offset` 350) into mac-local as 3c11d9ba. Installed and activated while the scheduler idled before Reward; web UI PID 9655. 2248 tests passed, 116 failed identically to pristine upstream (missing screenshot fixtures). Mac unittests OK. Gameplay unverified until the next live task. Details: `.local/update-backups/2026-11-29-26ac6513/`.
+
 ## 2026-11-26: Upstream update to 46c82db5 (installed)
 Merged 9 upstream commits (official VERITAS event story in `module/eventstory/eventstory_base.py` + `eventstory_20261124.py`, [JP] VERITAS coalition assets, faster `get_bbox`, stalled-OpSi walk-counter detection, continuous story skip). The local uncommitted VERITAS event-story stopgap in `eventstory.py`/`assets.py` was superseded by upstream and dropped (patch kept in the backup, `git stash list` entry "pre-update local work 2026-11-26"); the untracked `TEMPLATE_VERITAS_*.png` moved into the backup. Other local edits re-applied. Scheduler was stopped, so only the server was restarted (PID 36714). Tests 2151 passed / 105 ScreenshotNotFound; Mac unittests 60 OK. Gameplay unverified until the next live task. Backup: `.local/update-backups/2026-11-26-46c82db5/`.
 
