@@ -1,5 +1,9 @@
 # ALAS on this Mac
 
+## 2026-12-04 upstream update (ce4cb93e)
+
+Merged official upstream ce4cb93e (8 commits: TW coalition VERITAS assets, JP auto-search title, EN OpSi archive font, i18n). Installed with the scheduler stopped by the user; server restarted (PID 44295), scheduler left stopped. Tests: 2253 passed, 130 ScreenshotNotFound (same as upstream), 60 Mac unittests OK. Backup: `.local/update-backups/2026-12-03-ce4cb93e/`. Gameplay unverified.
+
 ## 2026-12-03 upstream update (f42bef72)
 
 - Merged official upstream f42bef72 (12 commits: island production/restaurant fixes, OpSi storage/mission button waits, port shop item postprocess, JP LOGIN_RETURN_SIGN, login rerun event). Merge commit efc58342.
