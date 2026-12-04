@@ -1,5 +1,13 @@
 # ALAS on this Mac
 
+## 2026-12-03 upstream update (f42bef72)
+
+- Merged official upstream f42bef72 (12 commits: island production/restaurant fixes, OpSi storage/mission button waits, port shop item postprocess, JP LOGIN_RETURN_SIGN, login rerun event). Merge commit efc58342.
+- Conflict in `module/os_handler/storage.py` resolved keeping the Mac stable-click `storage_enter`.
+- Tests: pytest 2253 passed; 130 failures identical to pristine upstream (ScreenshotNotFound only). Mac unittests 60 OK.
+- Installed and activated (scheduler was stopped; server restarted, PID 28097). Gameplay unverified until the next live task.
+- Backup: `.local/update-backups/2026-12-03-f42bef72/`.
+
 ## 2026-11-30 upstream update (34f3e231)
 
 Installed official upstream 34f3e231 (1 commit: island BUSINESS_NAME_AREA EN fix) as merge 55f17314. Scheduler was stopped; server restarted (PID 44824). Mac tests 60 OK; local fixes intact; gameplay unverified. Backup: `.local/update-backups/2026-11-30-34f3e231/`.
