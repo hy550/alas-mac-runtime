@@ -1,5 +1,9 @@
 # ALAS on this Mac
 
+## 2026-12-06 upstream update (4c00b7db)
+
+Merged official upstream 4c00b7db (6 commits: OpenGL warning popup handling, guild logistics skips insufficient coolant, TW USE_DATA_KEY / OS boss assets, opsi shop counter OCR fix). Installed while the scheduler was waiting for Commission at 15:31; restarted with reloadalas, PID 14170, scheduler resumed. Tests: 2297 passed, 130 ScreenshotNotFound (same set as upstream), 60 Mac unittests OK. Backup: `.local/update-backups/2026-12-06-4c00b7db/`. Gameplay unverified.
+
 ## 2026-12-04 upstream update (c9d88ab1)
 
 Merged 15 upstream commits (capsule event rerun, event_20261008/20261203 entrances, UI coalition link refactor, asset/i18n tweaks). Conflict in `module/campaign/run.py` resolved by keeping upstream's refactor plus our `event_20261022_cn` ex/extra alias. `tests/event/test_event_20261022.py` no longer requires the ended event in the rotating Event option list. Installed with the scheduler stopped; PID 34886. Backup: `.local/update-backups/2026-12-04-c9d88ab/`. Gameplay unverified.
