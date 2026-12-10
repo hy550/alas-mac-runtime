@@ -1,5 +1,9 @@
 # ALAS on this Mac
 
+## 2026-12-10 upstream update (1be8b436)
+
+Merged official upstream 1be8b436 (4 commits: JP research detection now steps through projects with the right arrow, [JP] research S1 blueprint assets, TEMPLATE_SIREN_Akashi.gif). Merge eb846fb1, clean, no dependency/device/webui changes. Installed with the scheduler stopped; server restarted (PID 41376), scheduler left stopped. Tests: 2316 passed, 130 ScreenshotNotFound (same as upstream), 79 Mac unittests OK. Backup: `.local/update-backups/2026-12-10-1be8b436/`. Gameplay unverified.
+
 ## 2026-12-06 upstream update (4c00b7db)
 
 Merged official upstream 4c00b7db (6 commits: OpenGL warning popup handling, guild logistics skips insufficient coolant, TW USE_DATA_KEY / OS boss assets, opsi shop counter OCR fix). Installed while the scheduler was waiting for Commission at 15:31; restarted with reloadalas, PID 14170, scheduler resumed. Tests: 2297 passed, 130 ScreenshotNotFound (same set as upstream), 60 Mac unittests OK. Backup: `.local/update-backups/2026-12-06-4c00b7db/`. Gameplay unverified.
