@@ -1,5 +1,9 @@
 # ALAS on this Mac
 
+## 2026-12-12 upstream update (8125e6f1)
+
+Merged official upstream 8125e6f1 (5 commits: combat_appear, map entry, enemy searching, auto search and OpSi combat now treat `is_combat_executing` as entered when combat loads too fast; TEMPLATE_SIREN_Akashi.gif reverted for en/jp/tw and updated for CN). Merge 27727132, clean (auto_search_combat.py auto-merged with the local CN defeat-prompt handler). Supersedes the staged 2026-12-11 (9e384638) candidate. No dependency/device/webui changes. Installed with the scheduler stopped by the user; server restarted (PID 54340), scheduler left stopped. Tests: 2316 passed, 130 ScreenshotNotFound (same as upstream), 79 Mac unittests OK, storage_enter 5 passed. Backup: `.local/update-backups/2026-12-12-8125e6f1/`. Gameplay unverified.
+
 ## 2026-12-10 upstream update (1be8b436)
 
 Merged official upstream 1be8b436 (4 commits: JP research detection now steps through projects with the right arrow, [JP] research S1 blueprint assets, TEMPLATE_SIREN_Akashi.gif). Merge eb846fb1, clean, no dependency/device/webui changes. Installed with the scheduler stopped; server restarted (PID 41376), scheduler left stopped. Tests: 2316 passed, 130 ScreenshotNotFound (same as upstream), 79 Mac unittests OK. Backup: `.local/update-backups/2026-12-10-1be8b436/`. Gameplay unverified.
