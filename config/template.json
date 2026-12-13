@@ -1591,7 +1591,7 @@
     },
     "Gacha": {
       "Pool": "light",
-      "Amount": 1,
+      "Amount": 5,
       "UseTicket": true,
       "UseDrill": false
     },

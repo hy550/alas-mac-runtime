@@ -15,6 +15,8 @@ OCR_BUILD_CUBE_COUNT = Digit(BUILD_CUBE_COUNT, letter=(255, 247, 247), threshold
 OCR_BUILD_TICKET_COUNT = Digit(BUILD_TICKET_COUNT, letter=(255, 247, 247), threshold=64)
 OCR_BUILD_SUBMIT_COUNT = Digit(BUILD_SUBMIT_COUNT, letter=(255, 247, 247), threshold=64)
 OCR_BUILD_SUBMIT_WW_COUNT = Digit(BUILD_SUBMIT_WW_COUNT, letter=(255, 247, 247), threshold=64)
+# Game allows at most 10 build orders per submission, and the build queue holds 10
+GACHA_BATCH_LIMIT = 10
 
 
 class RewardGacha(GachaUI, Retirement):
@@ -288,6 +290,16 @@ class RewardGacha(GachaUI, Retirement):
             in: any
             out: page_build
         """
+        amount = int(self.config.Gacha_Amount)
+        if amount <= 0:
+            logger.info('Gacha amount is 0, skip building')
+            return False
+        if amount > GACHA_BATCH_LIMIT and not self.config.Gacha_UseDrill:
+            logger.warning(f'Gacha amount {amount} exceeds build queue limit {GACHA_BATCH_LIMIT} '
+                           f'without Gacha_UseDrill, capped to {GACHA_BATCH_LIMIT}')
+            amount = GACHA_BATCH_LIMIT
+        logger.attr('Gacha_Amount', amount)
+
         # Go to Gacha
         self.ui_goto_gacha()
 
@@ -314,30 +326,43 @@ class RewardGacha(GachaUI, Retirement):
 
         # OCR build tickets, decide use cubes/coins or not
         # buy = [rolls_using_tickets, rolls_using_cubes]
-        buy = [self.config.Gacha_Amount, 0]
+        buy = [amount, 0]
         if actual_pool == "event" and self.config.Gacha_UseTicket:
             if self.appear(BUILD_TICKET_CHECK, offset=(30, 30)):
                 self.build_ticket_count = OCR_BUILD_TICKET_COUNT.ocr(self.device.image)
             else:
                 logger.info('Build ticket not detected, use cubes and coins')
-        if self.config.Gacha_Amount > self.build_ticket_count:
+        if amount > self.build_ticket_count:
             buy[0] = self.build_ticket_count
             # Calculate rolls allowed based on configurations and resources
-            buy[1] = self.gacha_calculate(self.config.Gacha_Amount - self.build_ticket_count, gold_cost, cube_cost)
+            buy[1] = self.gacha_calculate(amount - self.build_ticket_count, gold_cost, cube_cost)
 
-        # Submit 'buy_count' and execute if capable
+        # Split into batches of at most GACHA_BATCH_LIMIT orders
+        batches = []
+        for buy_count in buy:
+            while buy_count > 0:
+                batches.append(min(buy_count, GACHA_BATCH_LIMIT))
+                buy_count -= GACHA_BATCH_LIMIT
+        logger.info(f'Gacha batches: {batches}')
+
+        # Submit each batch and execute if capable
         # Cannot use handle_popup_confirm, this window
         # lacks POPUP_CANCEL
         result = False
-        for buy_count in buy:
-            if self.gacha_prep(buy_count):
-                self.gacha_submit()
+        for index, batch in enumerate(batches):
+            if index > 0 and self.config.Gacha_UseDrill:
+                # Queue was flushed with drills, return to the pool before next batch
+                self.gacha_goto_pool(actual_pool)
+            if not self.gacha_prep(batch):
+                logger.warning(f'Unable to prepare gacha batch {index + 1}/{len(batches)}, stop')
+                break
+            self.gacha_submit()
 
-                # If configured to use drill after build
-                if self.config.Gacha_UseDrill:
-                    self.gacha_flush_queue()
-                # Return True if any submit successed
-                result = True
+            # If configured to use drill after build
+            if self.config.Gacha_UseDrill:
+                self.gacha_flush_queue()
+            # Return True if any submit successed
+            result = True
 
         return result
 
