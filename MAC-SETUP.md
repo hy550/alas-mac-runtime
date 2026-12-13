@@ -4,6 +4,25 @@
 
 Merged official upstream 8125e6f1 (5 commits: combat_appear, map entry, enemy searching, auto search and OpSi combat now treat `is_combat_executing` as entered when combat loads too fast; TEMPLATE_SIREN_Akashi.gif reverted for en/jp/tw and updated for CN). Merge 27727132, clean (auto_search_combat.py auto-merged with the local CN defeat-prompt handler). Supersedes the staged 2026-12-11 (9e384638) candidate. No dependency/device/webui changes. Installed with the scheduler stopped by the user; server restarted (PID 54340), scheduler left stopped. Tests: 2316 passed, 130 ScreenshotNotFound (same as upstream), 79 Mac unittests OK, storage_enter 5 passed. Backup: `.local/update-backups/2026-12-12-8125e6f1/`. Gameplay unverified.
 
+## Automatic update by Claude when idle (2026-12-06)
+
+The web server now starts the `alas-upstream-update` skill by itself. Every 30
+minutes `module/webui/claude_auto_update.py` (registered in `startup()` in
+`module/webui/app.py`) checks that the scheduler is idle (stopped, or the newest
+scheduler line in `log/<date>_<config>.txt` is `Wait until ... for task` at least
+45 minutes away), then fetches `origin/master`. If upstream has commits HEAD lacks,
+it runs `claude -p "<run the skill>" --permission-mode auto` detached from the
+ALAS process tree, so the skill's own Stop/Start of ALAS does not kill it.
+It skips while an earlier run is alive and does not hand the same upstream commit
+to Claude again within 12 hours (for example after a run that staged the update
+because a task started). Run logs: `/Volumes/untitled/Claude_auto_update_log/`
+(falls back to `.local/claude-auto-update/` if that disk is not mounted);
+`state.json` stays in `.local/claude-auto-update/`.
+Settings (optional) in `.local/claude-auto-update.json`: `enabled`,
+`check_interval_minutes`, `min_idle_minutes`, `retry_hours`, `permission_mode`, `log_dir`,
+`claude` (path). Set `"enabled": false` and restart ALAS to turn it off.
+Tests: `tests/webui/test_claude_auto_update.py`.
+
 ## 2026-12-10 upstream update (1be8b436)
 
 Merged official upstream 1be8b436 (4 commits: JP research detection now steps through projects with the right arrow, [JP] research S1 blueprint assets, TEMPLATE_SIREN_Akashi.gif). Merge eb846fb1, clean, no dependency/device/webui changes. Installed with the scheduler stopped; server restarted (PID 41376), scheduler left stopped. Tests: 2316 passed, 130 ScreenshotNotFound (same as upstream), 79 Mac unittests OK. Backup: `.local/update-backups/2026-12-10-1be8b436/`. Gameplay unverified.

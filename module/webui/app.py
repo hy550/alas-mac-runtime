@@ -58,7 +58,7 @@ from module.ocr.rpc import start_ocr_server_process, stop_ocr_server_process
 from module.submodule.submodule import load_config
 from module.submodule.utils import get_config_mod
 from module.webui.base import Frame
-from module.webui import claude_update
+from module.webui import claude_auto_update, claude_update
 from module.webui.discord_presence import close_discord_rpc, init_discord_rpc
 from module.webui.fastapi import asgi_app
 from module.webui.lang import _t, t
@@ -1471,6 +1471,8 @@ def startup():
     if updater.delay > 0:
         task_handler.add(updater.check_update, updater.delay)
     task_handler.add(updater.schedule_update(), 86400)
+    if claude_auto_update.is_available():
+        task_handler.add(claude_auto_update.check, claude_auto_update.interval())
     task_handler.start()
     if State.deploy_config.DiscordRichPresence:
         init_discord_rpc()
