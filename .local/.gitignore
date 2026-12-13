@@ -1,3 +1,6 @@
 test-deps/
 bin/alas-supervisor
 bin/alas-supervisor.new
+
+# Owner-specific recipient, event cursor, and logs for the ALAS iMessage watcher.
+/dot-alas-imessage/
