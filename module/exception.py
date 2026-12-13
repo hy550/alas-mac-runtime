@@ -10,6 +10,10 @@ class OilMaxed(Exception):
     pass
 
 
+class CoinMaxed(Exception):
+    pass
+
+
 class MapDetectionError(Exception):
     pass
 

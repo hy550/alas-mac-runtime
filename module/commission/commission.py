@@ -12,11 +12,12 @@ from module.commission.project import COMMISSION_FILTER, Commission
 from module.config.config_generated import GeneratedConfig
 from module.config.utils import get_server_last_update, get_server_next_update
 from module.dorm.dorm import RewardDorm
-from module.exception import GameStuckError, OilMaxed, RequestHumanTakeover
+from module.exception import CoinMaxed, GameStuckError, OilMaxed, RequestHumanTakeover
 from module.handler.info_handler import InfoHandler
 from module.logger import logger
 from module.map.map_grids import SelectedGrids
 from module.retire.assets import DOCK_CHECK
+from module.shop.shop_reward import RewardShop
 from module.ui.assets import BACK_ARROW, REWARD_GOTO_COMMISSION
 from module.ui.page import page_commission, page_reward
 from module.ui.scroll import Scroll
@@ -535,6 +536,12 @@ class RewardCommission(UI, InfoHandler):
                         click_timer.reset()
                         reward = True
                         continue
+                # handle oil or coins maxed, check before REWARD_1 so its click can't skip this
+                if self.config.SERVER in ['cn']:
+                    if self.appear(OIL_MAXED, offset=(20, 20), interval=3):
+                        raise OilMaxed
+                    if self.appear(COIN_MAXED, offset=(20, 20), interval=3):
+                        raise CoinMaxed
                 if click_timer.reached() and self.appear_then_click(REWARD_1, offset=(20, 20), interval=1):
                     self.interval_reset(GET_SHIP)
                     click_timer.reset()
@@ -558,10 +565,6 @@ class RewardCommission(UI, InfoHandler):
                     # no need to reset click_timer, just instant click REWARD_1
                     # click_timer.reset()
                     continue
-                # handle oil maxed
-                if self.config.SERVER in ['cn']:
-                    if self.appear(OIL_MAXED, offset=(20, 20), interval=3):
-                        raise OilMaxed
                 # Check GET_SHIP at last to handle random white background at page_main
                 for button in [GET_SHIP]:
                     if click_timer.reached() and self.appear(button, offset=(20, 20), interval=1):
@@ -596,8 +599,12 @@ class RewardCommission(UI, InfoHandler):
                 logger.info("Oil maxed, buy food to consume oil")
                 RewardDorm(self.config, self.device).dorm_food_run(amount=10)
                 self.ui_ensure(page_reward)
+            except CoinMaxed:
+                logger.info("Coins maxed, buy coin items in general shop to consume coins")
+                RewardShop(self.config, self.device).consume_coins()
+                self.ui_ensure(page_reward)
 
-        logger.critical(f'Failed to handle oil maxed after 3 trial')
+        logger.critical(f'Failed to handle oil or coins maxed after 3 trial')
         raise RequestHumanTakeover
 
     def run(self):

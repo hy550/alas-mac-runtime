@@ -8,6 +8,8 @@ from module.shop.ui import ShopUI
 
 class GeneralShop_250814(ShopClerk, ShopUI, ShopStatus):
     gems = 0
+    # Set by commission when coins are capped and commission rewards can't be received
+    force_consume_coins = False
     shop_template_folder = './assets/shop/general'
 
     @cached_property
@@ -125,6 +127,10 @@ class GeneralShop_250814(ShopClerk, ShopUI, ShopStatus):
             if item.cost == 'Coins':
                 return True
 
+        if self.force_consume_coins:
+            if item.cost == 'Coins' and item.price <= self._currency:
+                return True
+
         if self.config.GeneralShop_BuySkinBox:
             if (not item.is_known_item()) and item.amount == 1 and item.cost == 'Coins' and item.price == 7000:
                 # check a custom item that cannot be template matched as color
@@ -140,7 +146,7 @@ class GeneralShop_250814(ShopClerk, ShopUI, ShopStatus):
         Run General Shop
         """
         # Base case; exit run if filter empty
-        if not self.shop_filter:
+        if not self.shop_filter and not self.force_consume_coins:
             return
 
         # When called, expected to be in

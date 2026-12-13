@@ -17,6 +17,23 @@ class RewardShop(ShopUI):
 
         self.config.task_delay(server_update=True)
 
+    def consume_coins(self):
+        """
+        Buy every coin item in General Shop, to get coins below the cap.
+        Called when commission rewards can't be received because coins are maxed.
+
+        Pages:
+            in: Any
+            out: page_shop
+        """
+        self.ui_goto_shop()
+        self.device.click_record_clear()
+        self.shop_nav_250814.set(NAV_GENERAL, main=self)
+        self.shop_tab_250814.set(TAB_GENERAL, main=self)
+        shop = GeneralShop_250814(self.config, self.device)
+        shop.force_consume_coins = True
+        shop.run()
+
     def run_once(self):
         # Munitions shops
         self.ui_goto_shop()
