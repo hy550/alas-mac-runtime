@@ -95,10 +95,29 @@ def _wait_for_desktop(stop_event=None):
             stop_event.wait(2)
 
 
+# AppleEvent timed out, connection invalid, app not running yet, UI element not
+# there yet, or osascript itself hit our timeout: all clear up on a retry.
+# A permission denial (-1719, -1743, -25211) is not retried.
+_TRANSIENT_UI_CODES = ('(-1712)', '(-609)', '(-600)', '(-1728)')
+
+
+def _error_detail(error):
+    detail = getattr(error, 'stderr', None) or str(error)
+    if isinstance(detail, bytes):
+        detail = detail.decode('utf-8', 'replace')
+    return detail.strip()
+
+
+def _transient_ui_error(error):
+    if isinstance(error, subprocess.TimeoutExpired):
+        return True
+    return any(code in _error_detail(error) for code in _TRANSIENT_UI_CODES)
+
+
 def _start_ui(deadline, stop_event=None):
     _check_cancelled(stop_event)
     _run(['/usr/bin/open', '-b', MANAGER_ID], deadline)
-    script = '''with timeout of 2 seconds
+    script = '''with timeout of 6 seconds
     tell application "System Events"
         if not (exists (first application process whose bundle identifier is "com.netease.mumu.nemux")) then return "pending: manager not running"
         tell (first application process whose bundle identifier is "com.netease.mumu.nemux")
@@ -125,18 +144,22 @@ def _start_ui(deadline, stop_event=None):
     end timeout'''
     paused = 0.0
     result = 'pending: no UI check ran'
-    ui_deadline = min(deadline, time.monotonic() + 20)
+    ui_deadline = min(deadline, time.monotonic() + 45)
     while time.monotonic() < ui_deadline:
         _check_cancelled(stop_event)
         delay = _wait_for_desktop(stop_event)
         paused += delay
         ui_deadline += delay
         try:
-            result = _run(['/usr/bin/osascript', '-e', script], min(ui_deadline, time.monotonic() + 4))
-        except subprocess.SubprocessError:
+            result = _run(['/usr/bin/osascript', '-e', script], min(ui_deadline, time.monotonic() + 10))
+        except subprocess.SubprocessError as error:
             if not _desktop_available():
                 continue
-            raise
+            if not _transient_ui_error(error):
+                raise
+            # System Events is often slow right after MuMu or the desktop wakes up.
+            result = f'pending: {_error_detail(error)}'
+            logger.warning(f'MuMu UI check did not answer in time, retrying: {result}')
         if result == 'started':
             return paused
         _check_cancelled(stop_event)
@@ -198,6 +221,11 @@ def _ensure_mumu_pro_running(adb_binary, serial, package, boot_timeout=180, stop
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError, psutil.Error) as error:
         detail = getattr(error, 'stderr', None) or str(error)
         logger.error(f'MuMu UI startup failed: {detail}. Check macOS Accessibility/Automation permissions for the ALAS launcher; keep the session unlocked.')
+        if any(code in str(detail) for code in ('(-25211)', '(-1719)', '(-1743)')):
+            # macOS checks the app that launched ALAS, not Python. If that app was
+            # updated or deleted since (e.g. a Claude Code version), the grant no longer applies.
+            logger.error('macOS denied UI control to the app that started ALAS. '
+                         'Quit ALAS and start it again with "Start ALAS.command" (Terminal has the permission).')
     return False, started
 
 

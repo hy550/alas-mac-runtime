@@ -94,6 +94,25 @@ class MuMuLifecycleTest(unittest.TestCase):
             m._start_ui(m.time.monotonic() + 10)
             self.assertEqual(run.call_count, 3)
 
+    def test_system_events_timeout_is_retried(self):
+        import subprocess
+        timeout = subprocess.CalledProcessError(
+            1, ['osascript'], stderr='execution error: “System Events”遇到一个错误：AppleEvent已超时。 (-1712)')
+        with patch.object(m, '_run', side_effect=['', timeout, subprocess.TimeoutExpired('osascript', 10), 'started']) as run, \
+                patch.object(m, '_desktop_available', return_value=True), patch.object(m.time, 'sleep'):
+            m._start_ui(m.time.monotonic() + 60)
+            self.assertEqual(run.call_count, 4)
+
+    def test_permission_denial_is_not_retried(self):
+        import subprocess
+        denied = subprocess.CalledProcessError(
+            1, ['osascript'], stderr='osascript is not allowed assistive access. (-1719)')
+        with patch.object(m, '_run', side_effect=['', denied]) as run, \
+                patch.object(m, '_desktop_available', return_value=True), patch.object(m.time, 'sleep'):
+            with self.assertRaises(subprocess.CalledProcessError):
+                m._start_ui(m.time.monotonic() + 60)
+            self.assertEqual(run.call_count, 2)
+
     def test_stop_during_ui_poll_prevents_next_press(self):
         event = threading.Event()
         def run(args, deadline):
