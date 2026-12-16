@@ -597,6 +597,29 @@ Gacha:
     option: [ 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100 ]
   UseTicket: true
   UseDrill: false
+EventGacha:
+  Pool:
+    value: event
+    option: [ event, wishing_well ]
+  Amount: 0
+  BatchSize:
+    value: 10
+    option: [ 1, 2, 5, 10 ]
+  UseTicket: true
+  UseDrill: true
+  PickupShips:
+    type: textarea
+    value: ''
+    valuetype: str
+  ObtainedShips:
+    type: textarea
+    value: ''
+    valuetype: str
+  Spent: 0
+  DetectedShips:
+    value: ''
+    valuetype: str
+    display: hide
 BattlePass:
   Collect: true
 DataKey:

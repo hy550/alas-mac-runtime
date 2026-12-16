@@ -186,6 +186,10 @@
       "name": "Gacha",
       "help": ""
     },
+    "EventGacha": {
+      "name": "Event Gacha",
+      "help": "Build for the rate-up ships of an event, within a budget"
+    },
     "Freebies": {
       "name": "Freebies",
       "help": ""
@@ -2115,6 +2119,54 @@
     "UseDrill": {
       "name": "Use Drill(s)",
       "help": "Expedite the recently submitted orders"
+    }
+  },
+  "EventGacha": {
+    "_info": {
+      "name": "Event Gacha Settings",
+      "help": "Build in the event pool until every rate-up ship shown on its main page is obtained, or until the budget is spent, then the task turns itself off\nEvery ship obtained is read and compared with the rate-up ships, progress below is kept across restarts\nOrders already in the build queue are finished first, retirement settings will be enforced if dock is full"
+    },
+    "Pool": {
+      "name": "Pool",
+      "help": "Rate-up ships are read from the page of the event pool only. For the wishing well, type the ships you wish for in Rate-up Ships, or leave it empty to build until the budget is spent",
+      "event": "event",
+      "wishing_well": "wishing_well"
+    },
+    "Amount": {
+      "name": "Budget",
+      "help": "The most build orders to submit in total, counted in Spent. 0 only reads the rate-up ships and builds nothing, use it to check the names first"
+    },
+    "BatchSize": {
+      "name": "Batch Size",
+      "help": "Build orders per submission. Results are checked after each batch, so a smaller batch wastes fewer builds after the last rate-up ship but takes longer",
+      "1": "1",
+      "2": "2",
+      "5": "5",
+      "10": "10"
+    },
+    "UseTicket": {
+      "name": "Use Build Ticket(s)",
+      "help": "Use build tickets first for event pool. Use cubes if tickets run out"
+    },
+    "UseDrill": {
+      "name": "Use Drill(s)",
+      "help": "Finish each batch at once to see what was built. When off, only one batch is submitted per run and its ships are read on the next run"
+    },
+    "PickupShips": {
+      "name": "Rate-up Ships",
+      "help": "Filled in automatically from the event pool page, separated by commas. Correct a name here if it was read wrong. Clear it to read the page again"
+    },
+    "ObtainedShips": {
+      "name": "Obtained Ships",
+      "help": "Rate-up ships obtained so far, marked automatically. Clear it to start over"
+    },
+    "Spent": {
+      "name": "Spent",
+      "help": "Build orders submitted so far. Reset automatically when the event pool shows different rate-up ships. Set it to 0 to start over"
+    },
+    "DetectedShips": {
+      "name": "Detected Ships",
+      "help": ""
     }
   },
   "BattlePass": {

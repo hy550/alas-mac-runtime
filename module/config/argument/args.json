@@ -8291,6 +8291,103 @@
       }
     }
   },
+  "EventGacha": {
+    "Scheduler": {
+      "Enable": {
+        "type": "checkbox",
+        "value": false,
+        "option": [
+          true,
+          false
+        ]
+      },
+      "NextRun": {
+        "type": "datetime",
+        "value": "2020-01-01 00:00:00",
+        "validate": "datetime"
+      },
+      "Command": {
+        "type": "input",
+        "value": "EventGacha",
+        "display": "hide"
+      },
+      "SuccessInterval": {
+        "type": "input",
+        "value": 30,
+        "display": "hide"
+      },
+      "FailureInterval": {
+        "type": "input",
+        "value": 30,
+        "display": "hide"
+      },
+      "ServerUpdate": {
+        "type": "input",
+        "value": "00:00",
+        "display": "hide"
+      }
+    },
+    "EventGacha": {
+      "Pool": {
+        "type": "select",
+        "value": "event",
+        "option": [
+          "event",
+          "wishing_well"
+        ]
+      },
+      "Amount": {
+        "type": "input",
+        "value": 0
+      },
+      "BatchSize": {
+        "type": "select",
+        "value": 10,
+        "option": [
+          1,
+          2,
+          5,
+          10
+        ]
+      },
+      "UseTicket": {
+        "type": "checkbox",
+        "value": true
+      },
+      "UseDrill": {
+        "type": "checkbox",
+        "value": true
+      },
+      "PickupShips": {
+        "type": "textarea",
+        "value": "",
+        "valuetype": "str"
+      },
+      "ObtainedShips": {
+        "type": "textarea",
+        "value": "",
+        "valuetype": "str"
+      },
+      "Spent": {
+        "type": "input",
+        "value": 0
+      },
+      "DetectedShips": {
+        "type": "input",
+        "value": "",
+        "valuetype": "str",
+        "display": "hide"
+      }
+    },
+    "Storage": {
+      "Storage": {
+        "type": "storage",
+        "value": {},
+        "valuetype": "ignore",
+        "display": "disabled"
+      }
+    }
+  },
   "Freebies": {
     "Scheduler": {
       "Enable": {

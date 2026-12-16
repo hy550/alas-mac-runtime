@@ -258,6 +258,9 @@ DailyMission:
     Gacha:
       - Scheduler
       - Gacha
+    EventGacha:
+      - Scheduler
+      - EventGacha
     Freebies:
       - Scheduler
       - BattlePass

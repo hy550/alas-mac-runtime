@@ -1,5 +1,38 @@
 # ALAS on this Mac
 
+## Event Gacha task (2026-12-15)
+
+New scheduler task **Event Gacha** (Daily Mission menu, below Gacha), built on the Gacha task. It builds in the
+event pool (or the wishing well) until every rate-up ship on the event pool page is obtained or the budget is
+spent, then turns itself off.
+
+- Settings (`EventGacha` group): Pool (event / wishing_well), Budget (`Amount`, the most build orders in total;
+  0 only reads the rate-up ships and builds nothing), Batch Size (1/2/5/10 orders per submission, results are
+  checked after each batch), Use Build Ticket(s), Use Drill(s) (default on; off means one batch per run, read on
+  the next run), and the record: Rate-up Ships, Obtained Ships, Spent. The record is saved after every batch and
+  every match, so a restart continues. It starts over by itself when the event pool page shows different ships
+  than at the last reading (hidden `DetectedShips`); Rate-up Ships can be corrected by hand and is kept for the
+  same event. Clearing it makes the task read the page again.
+- Rate-up ships (`module/gacha/pickup.py`): the blue name labels on the banner are found by color and shape,
+  because they move with every event, and read with the general Chinese OCR model. The orange line under the
+  banner (`...等角色 建造概率UP!`) is read too and wins where both name the same ship. The wishing well page is
+  not read; type the wished ships there, or leave the list empty to build to the budget.
+- Results (`module/gacha/event_gacha.py`): the ship obtained screens are no longer skipped. Each one is read
+  (name line on the dark panel, found by color at y 548-592) until two screenshots agree, compared with the
+  rate-up ships (punctuation ignored; 1 wrong character allowed in names of 4-6 characters, 2 in longer ones,
+  none in shorter ones), then clicked away. So a run is slower than Gacha, about 3-4 s per ship.
+- If the event pool is closed or tickets/cubes/coins run out, nothing more is built and the task waits for the
+  next server update. If no rate-up ship can be read and none is typed, nothing is built and the task turns off.
+- Upstream files touched: `gacha_reward.py` (the ship obtained branch of `gacha_flush_queue` is now the method
+  `gacha_handle_get_ship`, and the BUILD_FINISH_ORDERS click moved below it), `alas.py` (`event_gacha`),
+  `argument.yaml`, `task.yaml`, `override.yaml`, `config_manual.py` (priority after Gacha), regenerated config
+  files and hand-filled i18n. Re-apply on upstream updates.
+- Not verified on the live game yet: the fixtures are frames of a 2.2:1 phone recording scaled to 1280x720. On
+  each run the task saves `log/event_gacha/event_pool.png` and the first three `get_ship_N.png` (overwritten
+  every run) so the readings can be checked against the log lines `PickupLabels`, `PickupStrip` and
+  `ShipObtained`. First live check: run once with Budget 0 and compare Rate-up Ships with the banner.
+- Tests: `.local/run-tests.sh tests/gacha` (34 tests, fixtures in `tests/gacha/fixtures`).
+
 ## 2026-12-12 upstream update (8125e6f1)
 
 Merged official upstream 8125e6f1 (5 commits: combat_appear, map entry, enemy searching, auto search and OpSi combat now treat `is_combat_executing` as entered when combat loads too fast; TEMPLATE_SIREN_Akashi.gif reverted for en/jp/tw and updated for CN). Merge 27727132, clean (auto_search_combat.py auto-merged with the local CN defeat-prompt handler). Supersedes the staged 2026-12-11 (9e384638) candidate. No dependency/device/webui changes. Installed with the scheduler stopped by the user; server restarted (PID 54340), scheduler left stopped. Tests: 2316 passed, 130 ScreenshotNotFound (same as upstream), 79 Mac unittests OK, storage_enter 5 passed. Backup: `.local/update-backups/2026-12-12-8125e6f1/`. Gameplay unverified.

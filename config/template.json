@@ -1599,6 +1599,30 @@
       "Storage": {}
     }
   },
+  "EventGacha": {
+    "Scheduler": {
+      "Enable": false,
+      "NextRun": "2020-01-01 00:00:00",
+      "Command": "EventGacha",
+      "SuccessInterval": 30,
+      "FailureInterval": 30,
+      "ServerUpdate": "00:00"
+    },
+    "EventGacha": {
+      "Pool": "event",
+      "Amount": 0,
+      "BatchSize": 10,
+      "UseTicket": true,
+      "UseDrill": true,
+      "PickupShips": "",
+      "ObtainedShips": "",
+      "Spent": 0,
+      "DetectedShips": ""
+    },
+    "Storage": {
+      "Storage": {}
+    }
+  },
   "Freebies": {
     "Scheduler": {
       "Enable": true,

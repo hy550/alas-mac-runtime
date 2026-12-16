@@ -323,6 +323,10 @@ class AzurLaneAutoScript:
         from module.gacha.gacha_reward import RewardGacha
         RewardGacha(config=self.config, device=self.device).run()
 
+    def event_gacha(self):
+        from module.gacha.event_gacha import EventGacha
+        EventGacha(config=self.config, device=self.device).run()
+
     def freebies(self):
         from module.freebies.freebies import Freebies
         Freebies(config=self.config, device=self.device).run()

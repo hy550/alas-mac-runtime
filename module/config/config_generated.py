@@ -326,6 +326,17 @@ class GeneratedConfig:
     Gacha_UseTicket = True
     Gacha_UseDrill = False
 
+    # Group `EventGacha`
+    EventGacha_Pool = 'event'  # event, wishing_well
+    EventGacha_Amount = 0
+    EventGacha_BatchSize = 10  # 1, 2, 5, 10
+    EventGacha_UseTicket = True
+    EventGacha_UseDrill = True
+    EventGacha_PickupShips = ''
+    EventGacha_ObtainedShips = ''
+    EventGacha_Spent = 0
+    EventGacha_DetectedShips = ''
+
     # Group `BattlePass`
     BattlePass_Collect = True
 

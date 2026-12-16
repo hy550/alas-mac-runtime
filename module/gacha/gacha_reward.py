@@ -217,10 +217,6 @@ class RewardGacha(GachaUI, Retirement):
             else:
                 queue_clean = False
 
-            if self.appear_then_click(BUILD_FINISH_ORDERS, interval=3):
-                confirm_timer.reset()
-                continue
-
             if self.handle_retirement():
                 confirm_timer.reset()
                 continue
@@ -233,8 +229,13 @@ class RewardGacha(GachaUI, Retirement):
                 confirm_timer.reset()
                 continue
 
-            if self.appear(GET_SHIP, offset=(20, 20), interval=1):
-                self.device.click(STORY_SKIP)  # Fast forward for multiple orders
+            if self.gacha_handle_get_ship():
+                confirm_timer.reset()
+                continue
+
+            # After the ship obtained screen: this button is matched by color only,
+            # and a click on that screen would close a ship before it is read
+            if self.appear_then_click(BUILD_FINISH_ORDERS, interval=3):
                 confirm_timer.reset()
                 continue
             if self.handle_get_items_ship():
@@ -254,6 +255,19 @@ class RewardGacha(GachaUI, Retirement):
         if self.appear(BUILD_SUBMIT_WW_ORDERS):
             logger.info('In wishing pool, go back to normal pools')
             self.gacha_side_navbar_ensure(upper=1)
+
+    def gacha_handle_get_ship(self):
+        """
+        Handle the ship obtained screen while finishing build orders.
+        Event Gacha overrides this to read every ship instead of skipping.
+
+        Returns:
+            bool: If handled.
+        """
+        if self.appear(GET_SHIP, offset=(20, 20), interval=1):
+            self.device.click(STORY_SKIP)  # Fast forward for multiple orders
+            return True
+        return False
 
     def gacha_submit(self, skip_first_screenshot=True):
         """

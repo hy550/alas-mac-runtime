@@ -13,7 +13,7 @@ class ManualConfig:
     > OpsiCrossMonth
     > Commission > Tactical > Research
     > Exercise
-    > Dorm > Meowfficer > Guild > Gacha
+    > Dorm > Meowfficer > Guild > Gacha > EventGacha
     > Reward
     > ShopFrequent > EventShop > ShopOnce > Shipyard > Freebies
     > PrivateQuarters
