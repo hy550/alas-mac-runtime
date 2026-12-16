@@ -1,5 +1,14 @@
 # ALAS on this Mac
 
+## Upstream update ee8ef035 (2026-12-16)
+
+Installed automatically at 09:10 while the scheduler waited for Commission (merge 99a16582, 19 upstream commits:
+event_20261216_cn with A-D/SP and siren GIFs, per-axis map swipe distance, os_mission_enter purple-coin fix, META
+beacon/TW asset, Coalition task order, Emulator i18n). Clean merge with the Event Gacha config entries. Tests
+2375 passed; the 131 failures match pristine upstream (130 ScreenshotNotFound, 1 dev-tool GIF writer on Pillow
+9.5.0). Server restarted (PID 25934), scheduler resumed. Backup and rollback in
+`.local/update-backups/2026-12-16-ee8ef035/`. Gameplay unverified until the next live task.
+
 ## Event Gacha task (2026-12-15)
 
 New scheduler task **Event Gacha** (Daily Mission menu, below Gacha), built on the Gacha task. It builds in the
