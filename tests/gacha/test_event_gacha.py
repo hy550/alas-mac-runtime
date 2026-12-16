@@ -1,8 +1,8 @@
 """Event Gacha: name reading and budget logic; no emulator or game interaction.
 
-The two fixtures are frames of a recorded CN build (2.2:1 phone video), scaled
-and cropped to 1280x720. Element positions are therefore close to, but not
-exactly, what a 16:9 emulator shows.
+event_pool.png and get_ship.png are frames of a recorded CN build (2.2:1 phone
+video), scaled and cropped to 1280x720. The *_live.png fixtures are screenshots
+of the first live run on 2026-12-16 (CN, MuMu, 1280x720).
 """
 from contextlib import contextmanager
 from pathlib import Path
@@ -17,7 +17,9 @@ from module.base.timer import Timer
 from module.config.server import set_server
 from module.exception import ScriptError
 from module.gacha.event_gacha import EventGacha, NameOcr, StripOcr
-from module.gacha.pickup import (find_pickup_labels, find_pickup_strip, find_ship_name_area, merge_pickup_names,
+from module.gacha.assets import BUILD_FINISH_RESULTS
+from module.gacha.pickup import (find_pickup_labels, find_pickup_stamps, find_pickup_strip, find_result_names,
+                                 find_ship_name_area, has_toast, labels_with_stamp, merge_pickup_names,
                                  name_in_text, normalize_name, parse_names, same_name, strip_names,
                                  substring_distance)
 
@@ -104,7 +106,8 @@ Images
 def test_event_pool_page_is_read():
     image = load('event_pool.png')
     labels = find_pickup_labels(image)
-    assert len(labels) == 3
+    # A piece of the banner border is found too, its text is dropped later
+    assert len(labels) >= 3
     texts = [NameOcr(area).ocr(image) for area in labels]
     strip = find_pickup_strip(image)
     assert strip is not None
@@ -114,6 +117,49 @@ def test_event_pool_page_is_read():
     assert len(names) == 3
     for expected, name in zip(PICKUP, names):
         assert same_name(expected, name)
+
+
+def test_live_event_pool_page_is_read():
+    """
+    The label of 卡萨尔 touches the big `UP!` letters, and 克莱蒙梭·META is on
+    the banner without a PICKUP stamp because it is not in the pool.
+    """
+    image = load('event_pool_live.png')
+    labels = find_pickup_labels(image)
+    assert [NameOcr(area).ocr(image) for area in labels] == ['卡萨尔', '克莱蒙梭·META', '诺曼底', '乔治·莱格']
+    stamps = find_pickup_stamps(image)
+    assert len(stamps) == 3
+    stamped = labels_with_stamp(labels, stamps)
+    assert [NameOcr(area).ocr(image) for area in stamped] == ['卡萨尔', '诺曼底', '乔治·莱格']
+    # The orange line is about something else in this event
+    strip = find_pickup_strip(image)
+    assert strip is not None
+    assert strip_names(StripOcr(strip).ocr(image)) == []
+
+
+def test_labels_are_all_kept_when_no_stamp_is_found():
+    labels = [(10, 10, 100, 34), (200, 10, 300, 34)]
+    assert labels_with_stamp(labels, []) == labels
+    assert labels_with_stamp(labels, [(90, 0)]) == [labels[0]]
+    assert labels_with_stamp(labels, [(900, 500)]) == []
+
+
+def test_live_ship_name_is_read():
+    image = load('get_ship_live.png')
+    assert NameOcr(find_ship_name_area(image)).ocr(image) == '福煦'
+    assert has_toast(image)
+
+
+def test_live_result_page_is_read():
+    image = load('results_live.png')
+    assert BUILD_FINISH_RESULTS.match(image, offset=(20, 150))
+    areas = find_result_names(image, title_top=BUILD_FINISH_RESULTS.button[1])
+    names = [NameOcr(area).ocr(image) for area in areas]
+    # Upper row is under two notices in this screenshot
+    assert has_toast(image)
+    for expected in ['卡萨尔', '苏维埃贝拉罗斯', '芝加哥', '内华达']:
+        assert expected in names
+    assert not has_toast(load('event_pool_live.png'))
 
 
 def test_no_label_on_other_pages():
@@ -370,29 +416,38 @@ class ScreenGacha(EventGacha):
 
     def __init__(self, config):
         self.config = config
-        self.device = SimpleNamespace(image=None)
         self.screen = None
-        self.clicks = 0
+        self.result_frames = []
+        self.clicks = []
+        self.device = SimpleNamespace(image=None, click=self.clicks.append, sleep=lambda t: None,
+                                      screenshot=self.next_frame)
         self.record_load()
 
+    def next_frame(self):
+        if len(self.result_frames) > 1:
+            self.result_frames.pop(0)
+
     def appear(self, button, offset=0, interval=0, **kwargs):
+        if button is BUILD_FINISH_RESULTS:
+            return bool(self.result_frames)
         return self.screen is not None
-
-    def appear_then_click(self, button, offset=0, interval=0, **kwargs):
-        self.clicks += 1
-        return True
-
-    def interval_clear(self, button, **kwargs):
-        pass
 
     def ship_name_read(self):
         return self.screen
+
+    def results_read(self):
+        return list(self.result_frames[0][0])
 
     def debug_save(self, name):
         pass
 
 
-def test_each_ship_is_read_once_and_only_then_clicked():
+@pytest.fixture
+def toast_from_frames(monkeypatch):
+    monkeypatch.setattr(event_gacha, 'has_toast', lambda image: image)
+
+
+def test_ship_on_screen_is_read_before_skipping():
     config = FakeConfig(EventGacha_PickupShips=', '.join(PICKUP))
     task = ScreenGacha(config)
 
@@ -403,21 +458,20 @@ def test_each_ship_is_read_once_and_only_then_clicked():
     assert task.gacha_handle_get_ship() is True
     task.screen = '戈里齐亚'
     assert task.gacha_handle_get_ship() is True
-    assert task.clicks == 0
+    assert task.clicks == []
     assert task.gacha_handle_get_ship() is True
-    assert task.clicks == 1
+    assert len(task.clicks) == 1
     assert task.ships_seen == ['戈里齐亚']
+    assert config.EventGacha_ObtainedShips == '戈里齐亚'
     # Still the same screen, not recorded twice
     assert task.gacha_handle_get_ship() is True
     assert task.ships_seen == ['戈里齐亚']
-    # Next ship, the same one again
-    task.screen = None
-    assert task.gacha_handle_get_ship() is False
-    task.screen = '戈里齐亚'
+    # The next ship replaces it without a frame in between
+    task.screen = '阿蒂利奥·雷戈洛'
     task.gacha_handle_get_ship()
     task.gacha_handle_get_ship()
-    assert task.ships_seen == ['戈里齐亚', '戈里齐亚']
-    assert config.EventGacha_ObtainedShips == '戈里齐亚'
+    assert task.ships_seen == ['戈里齐亚', '阿蒂利奥·雷戈洛']
+    assert sorted(parse_names(config.EventGacha_ObtainedShips)) == ['戈里齐亚', '阿蒂利奥·雷戈洛']
 
 
 def test_unreadable_name_does_not_block_forever():
@@ -425,8 +479,31 @@ def test_unreadable_name_does_not_block_forever():
     task = ScreenGacha(config)
     task.screen = ''
     assert task.gacha_handle_get_ship() is True
-    assert task.clicks == 0
+    assert task.clicks == []
     task._ship_name_timer = Timer(0).start()
     assert task.gacha_handle_get_ship() is True
-    assert task.clicks == 1
+    assert len(task.clicks) == 1
     assert config.EventGacha_ObtainedShips == ''
+
+
+def test_result_page_waits_for_notices_and_marks_every_ship(toast_from_frames):
+    config = FakeConfig(EventGacha_PickupShips=', '.join(PICKUP))
+    task = ScreenGacha(config)
+    lower = ['罗利', '戈里齐亚']
+    full = ['安德烈亚多利亚', '内华达'] + lower
+    # (names readable, notice on screen)
+    task.result_frames = [(lower, True), (lower, True), (full, False), (full, False)]
+    for frame in list(task.result_frames):
+        task.device.image = frame[1]
+    task.device.image = True
+
+    def screenshot():
+        task.next_frame()
+        task.device.image = task.result_frames[0][1]
+
+    task.device.screenshot = screenshot
+    task.gacha_handle_results()
+    assert task.results_seen == full
+    assert sorted(parse_names(config.EventGacha_ObtainedShips)) == ['安德烈亚·多利亚', '戈里齐亚']
+    # Reading does not click, the caller closes the page
+    assert task.clicks == []

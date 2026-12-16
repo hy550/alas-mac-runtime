@@ -242,6 +242,7 @@ class RewardGacha(GachaUI, Retirement):
                 continue
 
             if self.appear(BUILD_FINISH_RESULTS, offset=(20, 150), interval=3):
+                self.gacha_handle_results()
                 self.device.click(BUILD_FINISH_ORDERS)  # Safe area
                 confirm_timer.reset()
                 continue
@@ -268,6 +269,13 @@ class RewardGacha(GachaUI, Retirement):
             self.device.click(STORY_SKIP)  # Fast forward for multiple orders
             return True
         return False
+
+    def gacha_handle_results(self):
+        """
+        Called with the result page of finished orders on screen, before it
+        is closed. Event Gacha reads the ships from it.
+        """
+        pass
 
     def gacha_submit(self, skip_first_screenshot=True):
         """

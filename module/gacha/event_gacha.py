@@ -8,9 +8,10 @@ from module.combat.assets import GET_SHIP
 from module.exception import ScriptError
 from module.gacha.assets import *
 from module.gacha.gacha_reward import (GACHA_BATCH_LIMIT, OCR_BUILD_CUBE_COUNT, OCR_BUILD_TICKET_COUNT, RewardGacha)
-from module.gacha.pickup import (find_pickup_labels, find_pickup_strip, find_ship_name_area, join_names,
-                                 merge_pickup_names, name_in_text, normalize_name, parse_names, same_name,
-                                 strip_text_image)
+from module.gacha.pickup import (find_pickup_labels, find_pickup_stamps, find_pickup_strip, find_result_names,
+                                 find_ship_name_area, has_toast, join_names, labels_with_stamp, merge_pickup_names,
+                                 name_in_text, normalize_name, parse_names, same_name, strip_text_image)
+from module.handler.assets import STORY_SKIP
 from module.logger import logger
 from module.ocr.ocr import Ocr
 
@@ -63,10 +64,15 @@ class EventGacha(RewardGacha):
     obtained_ships = []
     # Names read on ship obtained screens in this run
     ships_seen = []
-    _ship_recorded = False
+    # Name of the ship on screen once it is recorded
+    _ship_recorded = ''
     _ship_name_last = ''
     _ship_name_timer = None
     _debug_ship_count = 0
+    _debug_result_count = 0
+    _ship_skip_timer = None
+    # Names read on result pages in this run
+    results_seen = []
 
     """
     Record
@@ -79,10 +85,13 @@ class EventGacha(RewardGacha):
             if any(same_name(name, pickup) for pickup in self.pickup_ships)
         ]
         self.ships_seen = []
-        self._ship_recorded = False
+        self._ship_recorded = ''
         self._ship_name_last = ''
-        self._ship_name_timer = Timer(3)
+        self._ship_name_timer = Timer(2)
+        self._ship_skip_timer = Timer(1)
         self._debug_ship_count = 0
+        self._debug_result_count = 0
+        self.results_seen = []
         logger.attr('PickupShips', join_names(self.pickup_ships))
         logger.attr('ObtainedShips', join_names(self.obtained_ships))
         logger.attr('Spent', self.spent)
@@ -114,23 +123,26 @@ class EventGacha(RewardGacha):
     def is_all_obtained(self):
         return bool(self.pickup_ships) and not self.pickup_missing()
 
-    def ship_record(self, text):
+    def ship_record(self, text, seen=True):
         """
-        Record a ship read on the ship obtained screen,
-        mark the rate-up ship it matches.
+        Record a ship that was read on screen, mark the rate-up ship it matches.
 
         Args:
-            text (str): OCR result of the name line.
+            text (str): OCR result of a ship name.
+            seen (bool): False if this ship may have been recorded before,
+                then it is only used for marking.
 
         Returns:
             str: Name of the rate-up ship that got marked, or empty string.
         """
-        self.ships_seen.append(text)
+        if seen:
+            self.ships_seen.append(text)
         for pickup in self.pickup_ships:
             if not name_in_text(pickup, text):
                 continue
             if pickup in self.obtained_ships:
-                logger.info(f'Rate-up ship again: {pickup}')
+                if seen:
+                    logger.info(f'Rate-up ship again: {pickup}')
                 return ''
             self.obtained_ships.append(pickup)
             self.config.EventGacha_ObtainedShips = join_names(self.obtained_ships)
@@ -160,7 +172,14 @@ class EventGacha(RewardGacha):
         """
         image = self.device.image
         labels = find_pickup_labels(image)
-        label_texts = [NameOcr(area, name='PICKUP_LABEL').ocr(image) for area in labels]
+        # Ships without a PICKUP stamp are on the banner but not in the pool
+        stamped = labels_with_stamp(labels, find_pickup_stamps(image))
+        if len(stamped) < len(labels):
+            dropped = [NameOcr(area, name='PICKUP_LABEL').ocr(image) for area in labels if area not in stamped]
+            logger.info(f'Labels without PICKUP stamp are left out: {dropped}')
+        label_texts = [NameOcr(area, name='PICKUP_LABEL').ocr(image) for area in stamped]
+        # META ships are never built
+        label_texts = [text for text in label_texts if 'META' not in text.upper()]
         strip = find_pickup_strip(image)
         strip_text = StripOcr(strip, name='PICKUP_STRIP').ocr(image) if strip else ''
         logger.attr('PickupLabels', label_texts)
@@ -244,35 +263,80 @@ class EventGacha(RewardGacha):
 
     def gacha_handle_get_ship(self):
         """
-        Read each ship before going to the next one, instead of skipping all of them.
+        Read the ship on screen, then skip to the result page like Gacha does.
+        The result page lists every ship of the batch and is read in
+        gacha_handle_results(). Ships are not clicked through one by one:
+        the screen of the next ship replaces this one without a frame in
+        between, so a click meant for this ship can close a ship unread.
         """
         if not self.appear(GET_SHIP, offset=(20, 20)):
-            self._ship_recorded = False
+            self._ship_recorded = ''
             self._ship_name_last = ''
             self._ship_name_timer.clear()
             return False
 
-        if not self._ship_recorded:
-            self._ship_name_timer.start()
-            text = self.ship_name_read()
-            # Same reading twice, the name has finished fading in
-            stable = bool(normalize_name(text)) and text == self._ship_name_last
-            self._ship_name_last = text
-            if not stable and not self._ship_name_timer.reached():
-                return True
-            if not stable:
-                logger.warning(f'Ship name is not readable: "{text}"')
+        self._ship_name_timer.start()
+        text = self.ship_name_read()
+        # Same reading twice, the name has finished fading in
+        stable = bool(normalize_name(text)) and text == self._ship_name_last
+        self._ship_name_last = text
+        if stable and not same_name(text, self._ship_recorded or ''):
             if self._debug_ship_count < DEBUG_SHIP_IMAGES:
                 self._debug_ship_count += 1
                 self.debug_save(f'get_ship_{self._debug_ship_count}')
             logger.attr('ShipObtained', text)
             self.ship_record(text)
-            self._ship_recorded = True
-            self.interval_clear(GET_SHIP)
+            self._ship_recorded = text
+        if not self._ship_recorded and not self._ship_name_timer.reached():
+            return True
 
-        # Long interval, a second click must not close the next ship before it is read
-        self.appear_then_click(GET_SHIP, offset=(20, 20), interval=3)
+        if self._ship_skip_timer.reached():
+            self._ship_skip_timer.reset()
+            self.device.click(STORY_SKIP)  # Fast forward for multiple orders
         return True
+
+    def results_read(self):
+        """
+        Returns:
+            list[str]: Ship names on the result page of a batch.
+
+        Pages:
+            in: BUILD_FINISH_RESULTS, matched just before
+        """
+        image = self.device.image
+        areas = find_result_names(image, title_top=BUILD_FINISH_RESULTS.button[1])
+        names = [NameOcr(area, name='RESULT_NAME').ocr(image) for area in areas]
+        return [name for name in names if normalize_name(name)]
+
+    def gacha_handle_results(self):
+        """
+        Read every ship of the batch from the result page before it is closed.
+        Notices of the last ships cover the upper row for a few seconds,
+        so wait for them to go and for two readings to agree.
+        """
+        timeout = Timer(8).start()
+        last = None
+        names = []
+        while 1:
+            names = self.results_read()
+            # Mark at once, whatever is readable now is a ship that was built
+            for name in names:
+                self.ship_record(name, seen=False)
+            if names and names == last and not has_toast(self.device.image):
+                break
+            if timeout.reached():
+                logger.warning('Result page did not settle, use the last reading')
+                break
+            last = names
+            self.device.sleep(0.3)
+            self.device.screenshot()
+            if not self.appear(BUILD_FINISH_RESULTS, offset=(20, 150)):
+                break
+        if self._debug_result_count < DEBUG_SHIP_IMAGES:
+            self._debug_result_count += 1
+            self.debug_save(f'results_{self._debug_result_count}')
+        logger.attr('BatchResult', names)
+        self.results_seen += names
 
     """
     Build
@@ -390,8 +454,9 @@ class EventGacha(RewardGacha):
             out: page_build
         """
         finished = self.gacha_run()
-        if self.ships_seen:
-            logger.info(f'Ships obtained in this run: {join_names(self.ships_seen)}')
+        if self.results_seen:
+            logger.info(f'Ships on result pages in this run ({len(self.results_seen)}): '
+                        f'{join_names(self.results_seen)}')
         logger.attr('PickupShips', join_names(self.pickup_ships))
         logger.attr('ObtainedShips', join_names(self.obtained_ships))
         logger.attr('Spent', f'{self.spent}/{self.budget}')

@@ -17,21 +17,31 @@ spent, then turns itself off.
   because they move with every event, and read with the general Chinese OCR model. The orange line under the
   banner (`...等角色 建造概率UP!`) is read too and wins where both name the same ship. The wishing well page is
   not read; type the wished ships there, or leave the list empty to build to the budget.
-- Results (`module/gacha/event_gacha.py`): the ship obtained screens are no longer skipped. Each one is read
-  (name line on the dark panel, found by color at y 548-592) until two screenshots agree, compared with the
-  rate-up ships (punctuation ignored; 1 wrong character allowed in names of 4-6 characters, 2 in longer ones,
-  none in shorter ones), then clicked away. So a run is slower than Gacha, about 3-4 s per ship.
+- Results (`module/gacha/event_gacha.py`): the ship on the ship obtained screen is read (name line on the dark
+  panel, found by color at y 548-592), then SKIP is clicked as Gacha does. The result page `获得角色`, which lists
+  every ship of the batch, is then read card by card (`find_result_names`, rows placed relative to the title)
+  once the green `获得…` notices that cover the upper row are gone. Names are compared with the rate-up ships
+  with punctuation ignored; 1 wrong character is allowed in names of 4-6 characters, 2 in longer ones, none in
+  shorter ones.
 - If the event pool is closed or tickets/cubes/coins run out, nothing more is built and the task waits for the
   next server update. If no rate-up ship can be read and none is typed, nothing is built and the task turns off.
 - Upstream files touched: `gacha_reward.py` (the ship obtained branch of `gacha_flush_queue` is now the method
   `gacha_handle_get_ship`, and the BUILD_FINISH_ORDERS click moved below it), `alas.py` (`event_gacha`),
   `argument.yaml`, `task.yaml`, `override.yaml`, `config_manual.py` (priority after Gacha), regenerated config
   files and hand-filled i18n. Re-apply on upstream updates.
-- Not verified on the live game yet: the fixtures are frames of a 2.2:1 phone recording scaled to 1280x720. On
-  each run the task saves `log/event_gacha/event_pool.png` and the first three `get_ship_N.png` (overwritten
-  every run) so the readings can be checked against the log lines `PickupLabels`, `PickupStrip` and
-  `ShipObtained`. First live check: run once with Budget 0 and compare Rate-up Ships with the banner.
-- Tests: `.local/run-tests.sh tests/gacha` (34 tests, fixtures in `tests/gacha/fixtures`).
+- First live run, 2026-12-16 (CN event with 卡萨尔, 诺曼底, 乔治·莱格 and a 克莱蒙梭·META on the banner). The first
+  version clicked through the ships one by one and failed: the next ship replaces the current one without a frame
+  in between, so repeated clicks closed ships unread (4 to 8 of 10 were read per batch) and ended in
+  GameTooManyClickError three times, which stopped the scheduler. Fixed the same night by reading the result
+  page instead. Also fixed: the 卡萨尔 label was missed because it touches the big `UP!` letters (labels are now
+  cut out as solid boxes), and labels without a red PICKUP stamp or with META in the name are left out.
+  The orange line in that event was about the 200-build reward and names no ship, which is handled.
+- Each run saves `log/event_gacha/event_pool.png`, `get_ship_N.png` and `results_N.png` (first three of each,
+  overwritten every run); compare with the log lines `PickupLabels`, `ShipObtained` and `BatchResult`.
+  Not yet seen live: the result page of a batch of fewer than 6 ships (one row), and the wishing well.
+- A nearly full dock makes every batch stop for retirement or enhancement, which is slow and is the Retirement
+  settings at work, not this task.
+- Tests: `.local/run-tests.sh tests/gacha` (39 tests, fixtures in `tests/gacha/fixtures`, three of them live screenshots).
 
 ## 2026-12-12 upstream update (8125e6f1)
 

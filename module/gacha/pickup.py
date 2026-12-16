@@ -164,9 +164,12 @@ def find_pickup_labels(image, area=BANNER_AREA):
     h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
     blue = (h >= 92) & (h <= 112) & (s >= 45) & (v >= 140)
     white = (s < 70) & (v >= 190)
-    # Text is white on blue, join the box into one piece
-    mask = cv2.morphologyEx(blue.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    count, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    # Text is white on blue, fill it so that a label is one solid box
+    solid = cv2.morphologyEx(blue.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 9), np.uint8))
+    # Keep solid boxes only. Other blue things on the banner, like the big
+    # `UP!` letters right below a label, would join with the label otherwise.
+    solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((13, 36), np.uint8))
+    count, _, stats, _ = cv2.connectedComponentsWithStats(solid, connectivity=8)
     labels = []
     for index in range(1, count):
         x, y, width, height, _ = stats[index]
@@ -179,8 +182,65 @@ def find_pickup_labels(image, area=BANNER_AREA):
             continue
         if box_blue.mean() < 0.35 or not 0.04 <= box_white.mean() <= 0.6:
             continue
+        # Text does not touch the upper and lower border of the box
+        if box_blue[1:3].mean() < 0.8 or box_blue[-3:-1].mean() < 0.8:
+            continue
         labels.append((x0 + x, y0 + y, x0 + x + width, y0 + y + height))
     return sorted(labels)
+
+
+def find_pickup_stamps(image, area=BANNER_AREA):
+    """
+    Find the red round `PICKUP` stamps on the event pool banner.
+
+    Returns:
+        list[tuple]: Centers (x, y) of the stamps.
+    """
+    x0, y0, x1, y1 = area
+    hsv = cv2.cvtColor(image[y0:y1, x0:x1], cv2.COLOR_RGB2HSV)
+    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    red = ((h <= 9) | (h >= 172)) & (s >= 150) & (v >= 190)
+    mask = cv2.morphologyEx(red.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    count, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    stamps = []
+    for index in range(1, count):
+        x, y, width, height, pixels = stats[index]
+        # The ring of a stamp is seen as thin arcs, the text across cuts it
+        if not (15 <= width <= 50 and 15 <= height <= 50 and pixels <= width * height * 0.4):
+            continue
+        center = (x0 + x + width / 2, y0 + y + height / 2)
+        for i, (other, n) in enumerate(stamps):
+            if abs(other[0] - center[0]) <= 40 and abs(other[1] - center[1]) <= 40:
+                stamps[i] = (((other[0] * n + center[0]) / (n + 1), (other[1] * n + center[1]) / (n + 1)), n + 1)
+                break
+        else:
+            stamps.append((center, 1))
+    return [(int(center[0]), int(center[1])) for center, _ in stamps]
+
+
+def labels_with_stamp(labels, stamps, max_distance=140):
+    """
+    The banner may also show a ship that is not built, such as a META ship,
+    whose label has no `PICKUP` stamp. Keep the labels that a stamp belongs to.
+
+    Args:
+        labels (list[tuple]): Result of find_pickup_labels()
+        stamps (list[tuple]): Result of find_pickup_stamps()
+
+    Returns:
+        list[tuple]: All labels if no stamp was found.
+    """
+    if not stamps:
+        return list(labels)
+    keep = set()
+    for stamp in stamps:
+        def distance(label):
+            return ((label[0] + label[2]) / 2 - stamp[0]) ** 2 + ((label[1] + label[3]) / 2 - stamp[1]) ** 2
+
+        nearest = min(labels, key=distance, default=None)
+        if nearest is not None and distance(nearest) <= max_distance ** 2:
+            keep.add(nearest)
+    return [label for label in labels if label in keep]
 
 
 def find_pickup_strip(image, area=BANNER_AREA):
@@ -322,3 +382,50 @@ def merge_pickup_names(label_texts, strip_text):
         if not any(same_name(candidate, name) for name in names):
             names.append(candidate)
     return names
+
+
+# Names on the result page that lists every ship of a batch. Rows are placed
+# relative to the title `获得角色`, which moves with the number of rows.
+RESULT_NAME_ROWS = (230, 461)
+RESULT_NAME_HEIGHT = 23
+RESULT_NAME_X = (150, 1130)
+
+
+def find_result_names(image, title_top):
+    """
+    Find the ship names on the result page of a batch of build orders.
+    Each ship is a card with its name in white on a dark bar.
+
+    Args:
+        image (np.ndarray): Screenshot, RGB, 1280x720.
+        title_top (int): Upper border of the title `获得角色`, where
+            BUILD_FINISH_RESULTS was matched.
+
+    Returns:
+        list[tuple]: Area (x1, y1, x2, y2) of each name, row by row.
+    """
+    areas = []
+    x0, x1 = RESULT_NAME_X
+    for row in RESULT_NAME_ROWS:
+        y0 = title_top + row
+        y1 = y0 + RESULT_NAME_HEIGHT
+        if y1 > image.shape[0]:
+            continue
+        white = image[y0:y1, x0:x1].min(axis=2) > 185
+        # Names of neighbouring cards are at least a card border apart
+        for left, right in _runs(white.sum(axis=0) >= 2, min_length=10, max_gap=14):
+            areas.append((x0 + max(left - 4, 0), y0, x0 + min(right + 4, x1 - x0), y1))
+    return areas
+
+
+def has_toast(image):
+    """
+    Whether a `获得重巡 —绯` notice is on screen. It is written in green
+    on a dark bar across the screen and may cover the names of the result page.
+    """
+    region = image[130:600, 200:1080].astype(np.int16)
+    r, g, b = region[:, :, 0], region[:, :, 1], region[:, :, 2]
+    green = (g > 190) & (g - r > 40) & (g - b > 80)
+    # Text of a notice is one line, green in ship artwork is spread out
+    rows = green.sum(axis=1)
+    return bool(_runs(rows >= 12, min_length=12, max_gap=2))
