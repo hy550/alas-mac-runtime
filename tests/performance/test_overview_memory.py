@@ -9,6 +9,7 @@ from functools import partial
 from pathlib import Path
 import threading
 from types import SimpleNamespace
+from typing import Any
 import unittest
 import weakref
 
@@ -19,6 +20,19 @@ from pywebio.session.threadbased import ThreadBasedSession
 
 
 SOURCE = Path(__file__).resolve().parents[2] / 'module/webui/app.py'
+BASE_SOURCE = SOURCE.with_name('base.py')
+
+
+def load_scope_cache(source=BASE_SOURCE):
+    """The redraw guard (scope_* methods) of module/webui/base.py, on its own."""
+    tree = ast.parse(source.read_text(encoding='utf-8'))
+    base = next(node for node in tree.body
+                if isinstance(node, ast.ClassDef) and node.name == 'Base')
+    base.body = [node for node in base.body
+                 if isinstance(node, ast.FunctionDef) and node.name.startswith('scope_')]
+    namespace = dict(Any=Any)
+    exec(compile(ast.Module(body=[base], type_ignores=[]), str(source), 'exec'), namespace)
+    return namespace['Base']
 
 
 def load_overview(source=SOURCE):
@@ -47,9 +61,13 @@ class OverviewSession:
         self.config = SimpleNamespace(load=lambda: None, get_next_task=lambda: None,
                                       pending_task=[], waiting_task=[])
         self.selections = []
-        self.gui = SimpleNamespace(visible=True, alas_config=self.config,
-                                   alas=SimpleNamespace(alive=False), alas_name='alas',
-                                   _overview_task_buttons={})
+        self.gui = load_scope_cache()()
+        self.gui.scope_clear()
+        self.gui.visible = True
+        self.gui.alas_config = self.config
+        self.gui.alas = SimpleNamespace(alive=False)
+        self.gui.alas_name = 'alas'
+        self.gui._overview_task_buttons = {}
         self.gui.alas_set_group = lambda command: self.selections.append(
             (self.gui.alas_name, command))
 
@@ -97,6 +115,19 @@ class OverviewMemoryTest(unittest.TestCase):
         self.assertEqual(len(view.session.callbacks), 2)
         self.assertEqual(len(view.buttons()), 2)
 
+    def test_unchanged_tasks_are_redrawn_only_after_a_page_change(self):
+        view = self.view
+        view.config.waiting_task = [TaskFixture('Commission')]
+        view.render()
+        view.render()
+        self.assertEqual(view.buttons(), [])
+        view.gui.scope_clear()  # init_menu and init_aside do this
+        view.render()
+        self.assertEqual(len(view.buttons()), 1)
+        view.click(view.buttons()[0])
+        self.assertEqual(view.selections, [('alas', 'Commission')])
+        self.assertEqual(len(view.session.callbacks), 1)
+
     def test_callbacks_do_not_retain_old_task_snapshots(self):
         view = self.view
         task = TaskFixture('Commission')
@@ -133,6 +164,7 @@ class OverviewMemoryTest(unittest.TestCase):
         view.config.waiting_task = [TaskFixture('Commission')]
         for label in ('Settings', 'Settings', '设置', '设置', 'Settings'):
             view.namespace['t'] = lambda text, label=label: label if text == 'Gui.Button.Setting' else text
+            view.gui.scope_clear()  # changing language reloads the page
             view.render()
             self.assertEqual(view.buttons()[0]['buttons'][0]['label'], label)
             view.click(view.buttons()[0])
