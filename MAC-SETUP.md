@@ -1,5 +1,15 @@
 # ALAS on this Mac
 
+## Upstream update 53172f7a (2026-12-24)
+
+Installed at 17:26 with the scheduler already stopped (merge 7c15abc5, 39 upstream commits: Event Shop rewrite, OpSi globe
+detection rewrite, combat UI refactor, island fixes, OpSi storage logger wait, login gift popup, PQ Yorktown, WebUI
+overview redraw guard). Clean merge; 953aeaaa adapts the overview memory tests to the redraw guard. Tests 1440 passed;
+131 failures match pristine upstream. One more, `test_live_ship_name_is_read`, already failed before the update: the
+ANE OCR backend misreads 福煦, ONNX reads it. Upstream migrates the Event Shop custom filter in `config/alas.json`.
+Server restarted with the Rust launcher on port 22269 (PID 72562), scheduler left stopped. Backup and rollback in
+`.local/update-backups/2026-12-24-53172f7a/`. Gameplay unverified until the next live task.
+
 ## Upstream update ee8ef035 (2026-12-16)
 
 Installed automatically at 09:10 while the scheduler waited for Commission (merge 99a16582, 19 upstream commits:
