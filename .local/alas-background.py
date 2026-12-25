@@ -19,8 +19,22 @@ import alas_env  # .local/alas_env.py, next to this file
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = ROOT / ".local"
 PIDFILE = LOCAL / "alas-background.json"
-URL = "http://127.0.0.1:22267/"
 LOG = LOCAL / "alas-background.log"
+
+
+def _configured_port():
+    try:
+        for line in (ROOT / "config" / "deploy.yaml").read_text(encoding="utf-8").splitlines():
+            s = line.strip()
+            if s.startswith("WebuiPort:"):
+                return int(s.split(":", 1)[1].strip())
+    except Exception:
+        pass
+    return 22267
+
+
+PORT = _configured_port()
+URL = f"http://127.0.0.1:{PORT}/"
 
 
 def running_process():
@@ -39,7 +53,7 @@ def running_process():
 
 def port_in_use():
     try:
-        with socket.create_connection(("127.0.0.1", 22267), timeout=1):
+        with socket.create_connection(("127.0.0.1", PORT), timeout=1):
             return True
     except OSError:
         return False
@@ -57,7 +71,7 @@ def spawn_server():
     with LOG.open("ab") as errors:
         child = subprocess.Popen(
             [str(LOCAL / "env/bin/python"), "-u", str(ROOT / "gui.py"),
-             "--host", "127.0.0.1", "--port", "22267"],
+             "--host", "127.0.0.1", "--port", str(PORT)],
             cwd=str(ROOT), env=environment, stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=errors,
             start_new_session=True, close_fds=True,
@@ -72,7 +86,7 @@ def start(open_browser):
     if process is None:
         if port_in_use():
             raise RuntimeError(
-                "Port 22267 is already in use outside this background launcher. "
+                f"Port {PORT} is already in use outside this background launcher. "
                 "Stop the old ALAS Terminal session, then run Start ALAS again."
             )
         process = spawn_server()

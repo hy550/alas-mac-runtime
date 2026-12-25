@@ -28,6 +28,7 @@ class AzurLaneAutoScript:
         # Key: str, task name, value: int, failure count
         self.failure_record = {}
         self._emulator_login_required = False
+        self._apksim_just_started = False
         # Used to recycle this worker process once a day during idle
         self.worker_started = datetime.now()
 
@@ -158,52 +159,8 @@ class AzurLaneAutoScript:
 
     def recover_bluestacks_air_connection(self):
         """Recover a supported offline macOS emulator, including during Device init."""
-        if not IS_MACINTOSH or not self.config.Error_HandleError:
-            return False
-        from module.device.connection_attr import ConnectionAttr
-        from module.device.platform.bluestacks_air import recover_disconnected_bluestacks_air
-        connection = object.__new__(ConnectionAttr)
-        serial = ConnectionAttr.revise_serial(str(self.config.Emulator_Serial))
-        if self.uses_mumu_lifecycle():
-            import subprocess
-            from module.device.platform.mumu_pro import current_mumu_serial, is_mumu_pro_serial
-            self.check_stop_event()
-            previous_serial = serial
-            try:
-                serial = current_mumu_serial(serial)
-                if not is_mumu_pro_serial(serial):
-                    return False
-            except (OSError, ValueError, KeyError, TypeError) as error:
-                logger.warning(f'Cannot identify MuMu instance for recovery: {error}')
-                return False
-            try:
-                state = subprocess.run(
-                    [connection.adb_binary, '-s', serial, 'get-state'],
-                    capture_output=True, text=True, check=False, timeout=5)
-                if (state.returncode == 0 and state.stdout.strip() == 'device'
-                        and serial == previous_serial):
-                    return False
-            except (OSError, subprocess.SubprocessError) as error:
-                logger.warning(f'MuMu connection check failed: {getattr(error, "stderr", None) or error}')
-            logger.warning('MuMu Android disconnected; waiting for emulator recovery')
-            try:
-                self.ensure_emulator_for_task()
-            except RequestHumanTakeover:
-                return False
-            device = self.__dict__.get('device')
-            if device is not None:
-                device.release_resource()
-                del_cached_property(self, 'device')
-            self.is_first_task = False
-            return True
-        if not recover_disconnected_bluestacks_air(
-                connection.adb_binary, serial, self.config.Emulator_PackageName):
-            return False
-        device = self.__dict__.get('device')
-        if device is not None:
-            device.release_resource()
-            del_cached_property(self, 'device')
-        return True
+        from module.device.platform.mac_scheduler import recover_emulator_connection
+        return recover_emulator_connection(self, is_mac=IS_MACINTOSH)
 
     def recover_bluestacks_air(self):
         """Recover supported game errors; task failure counts remain unchanged."""
@@ -253,10 +210,16 @@ class AzurLaneAutoScript:
                 f.writelines(lines)
 
     def restart(self):
+        if self.uses_apksim_lifecycle():
+            from module.device.platform.mac_scheduler import handle_apksim_restart
+            return handle_apksim_restart(self)
         from module.handler.login import LoginHandler
         LoginHandler(self.config, device=self.device).app_restart()
 
     def start(self):
+        if self.uses_apksim_lifecycle():
+            from module.device.platform.mac_scheduler import handle_apksim_start
+            return handle_apksim_start(self)
         from module.handler.login import LoginHandler
         LoginHandler(self.config, device=self.device).app_start()
 
@@ -580,21 +543,39 @@ class AzurLaneAutoScript:
             recover_if_session_ended()
         if not watch_started:
             self.config.start_watching()
-        while 1:
-            if datetime.now() > future:
-                return True
-            if self.stop_event is not None:
-                if self.stop_event.is_set():
-                    logger.info("Update event detected")
-                    logger.info(f"[{self.config_name}] exited. Reason: Update")
-                    exit(0)
-            if idle_restart:
-                self.check_worker_restart()
+        idle_cm = None
+        if IS_MACINTOSH and not idle_restart and (future - datetime.now()).total_seconds() > 8:
+            from module.device.platform.apksim_idle import apksim_idle_fps
+            pkg = getattr(self.config, 'Emulator_PackageName', None)
+            idle_cm = apksim_idle_fps(package_name=pkg)
+            idle_cm.__enter__()
+        try:
+            while 1:
+                if datetime.now() > future:
+                    return True
+                if self.stop_event is not None:
+                    if self.stop_event.is_set():
+                        logger.info("Update event detected")
+                        logger.info(f"[{self.config_name}] exited. Reason: Update")
+                        exit(0)
+                if idle_restart:
+                    self.check_worker_restart()
 
-            time.sleep(5)
+                if IS_MACINTOSH:
+                    from module.device.platform.mac_scheduler import wait_idle_slice
+                    changed = wait_idle_slice(
+                        self.config, future, stop_event=self.stop_event, sleep_fn=time.sleep)
+                    if changed:
+                        logger.info(f'Config "{self.config_name}" changed')
+                        return False
+                else:
+                    time.sleep(5)
 
-            if self.config.should_reload():
-                return False
+                if self.config.should_reload():
+                    return False
+        finally:
+            if idle_cm is not None:
+                idle_cm.__exit__(None, None, None)
 
     def check_worker_restart(self):
         from module.base.worker_restart import WorkerRestart, should_restart_worker
@@ -609,81 +590,24 @@ class AzurLaneAutoScript:
             raise SystemExit(0)
 
     def uses_mumu_lifecycle(self):
-        return IS_MACINTOSH and getattr(self.config, 'EmulatorInfo_Emulator', 'auto') == 'MuMuPlayer'
+        from module.device.platform.mac_scheduler import uses_mumu_lifecycle
+        return uses_mumu_lifecycle(self.config, is_mac=IS_MACINTOSH)
+
+    def uses_apksim_lifecycle(self):
+        from module.device.platform.mac_scheduler import uses_apksim_lifecycle
+        return uses_apksim_lifecycle(self.config, is_mac=IS_MACINTOSH)
 
     def emulator_lifecycle_enabled(self):
-        """Validate the host instance before allowing automatic launch or quit."""
-        if self.config.Optimization_WhenTaskQueueEmpty != 'close_emulator':
-            return False
-        from module.device.connection_attr import ConnectionAttr
-        from module.device.platform.bluestacks_air import is_bluestacks_air_serial
-        serial = ConnectionAttr.revise_serial(str(self.config.Emulator_Serial))
-        from module.device.platform.mumu_pro import is_mumu_pro_serial
-        if self.uses_mumu_lifecycle():
-            from module.device.platform.mumu_pro import current_mumu_serial
-            try:
-                serial = current_mumu_serial(serial)
-            except (OSError, ValueError, KeyError):
-                raise RequestHumanTakeover
-        valid = is_mumu_pro_serial(serial) if self.uses_mumu_lifecycle() else is_bluestacks_air_serial(serial)
-        if not IS_MACINTOSH or not valid:
-            logger.critical('Quit Emulator requires a supported macOS emulator and its single configured instance')
-            raise RequestHumanTakeover
-        return True
+        from module.device.platform.mac_scheduler import emulator_lifecycle_enabled
+        return emulator_lifecycle_enabled(self, is_mac=IS_MACINTOSH)
 
     def close_emulator_during_wait(self):
-        """Quit without creating a Device (which would connect to the emulator)."""
-        from module.device.platform.bluestacks_air import stop_bluestacks_air
-        device = self.__dict__.get('device')
-        if device is not None:
-            device.release_during_wait()
-            device.release_resource()
-            del_cached_property(self, 'device')
-        stop = stop_bluestacks_air
-        if self.uses_mumu_lifecycle():
-            from module.device.platform.mumu_pro import stop_mumu_pro
-            stop = stop_mumu_pro
-        if not stop():
-            logger.critical('Emulator could not be stopped; request human takeover')
-            raise RequestHumanTakeover
-        self._emulator_login_required = True
+        from module.device.platform.mac_scheduler import close_emulator_during_wait
+        return close_emulator_during_wait(self)
 
     def ensure_emulator_for_task(self):
-        """Wait for Android before connecting; return whether game login is needed."""
-        from module.device.connection_attr import ConnectionAttr
-        from module.device.platform.bluestacks_air import ensure_bluestacks_air_running
-        connection = object.__new__(ConnectionAttr)
-        serial = ConnectionAttr.revise_serial(str(self.config.Emulator_Serial))
-        self.check_stop_event()
-        ensure = ensure_bluestacks_air_running
-        if self.uses_mumu_lifecycle():
-            from module.device.platform.mumu_pro import ensure_mumu_pro_running
-            ensure = ensure_mumu_pro_running
-        ready, started = ensure(
-            connection.adb_binary, serial, self.config.Emulator_PackageName,
-            stop_event=self.stop_event)
-        self.check_stop_event()
-        if not ready:
-            logger.critical('Emulator did not become ready; request human takeover')
-            raise RequestHumanTakeover
-        serial_changed = False
-        if self.uses_mumu_lifecycle():
-            from module.device.platform.mumu_pro import current_mumu_serial
-            active_serial = current_mumu_serial(serial)
-            serial_changed = active_serial != self.config.Emulator_Serial
-            if serial_changed:
-                self.config.Emulator_Serial = active_serial
-                logger.info(f'MuMu current Android address: {active_serial}')
-        if started or serial_changed:
-            device = self.__dict__.get('device')
-            if device is not None:
-                device.release_resource()
-                del_cached_property(self, 'device')
-        login_required = started or self._emulator_login_required
-        if login_required:
-            self.is_first_task = False
-            self._emulator_login_required = False
-        return login_required
+        from module.device.platform.mac_scheduler import ensure_emulator_for_task
+        return ensure_emulator_for_task(self)
 
     def get_next_task(self):
         """
@@ -695,13 +619,8 @@ class AzurLaneAutoScript:
             manage_emulator = self.emulator_lifecycle_enabled()
             task = self.config.get_next(allow_empty=True) if manage_emulator else self.config.get_next()
             if task is None:
-                from module.base.resource import release_resources
-                self.config.start_watching()
-                self.close_emulator_during_wait()
-                release_resources()
-                # Keep the scheduler alive with no enabled tasks. The existing
-                # watcher notices configuration edits and stop requests.
-                self.wait_until(datetime.now() + timedelta(seconds=60), watch_started=True, idle_restart=True)
+                from module.device.platform.mac_scheduler import handle_close_emulator_wait
+                handle_close_emulator_wait(self, None)
                 del_cached_property(self, 'config')
                 continue
             self.config.task = task
@@ -716,11 +635,8 @@ class AzurLaneAutoScript:
                 self.is_first_task = False
                 method = self.config.Optimization_WhenTaskQueueEmpty
                 if method == 'close_emulator':
-                    logger.info('Quit emulator during wait')
-                    self.config.start_watching()
-                    self.close_emulator_during_wait()
-                    release_resources()
-                    self.wait_until(task.next_run, watch_started=True, idle_restart=True)
+                    from module.device.platform.mac_scheduler import handle_close_emulator_wait
+                    handle_close_emulator_wait(self, task.next_run)
                     # Re-read the queue before starting anything: tasks may
                     # have been disabled or rescheduled during the wait.
                     del_cached_property(self, 'config')
@@ -773,12 +689,9 @@ class AzurLaneAutoScript:
     def loop(self):
         if IS_MACINTOSH:
             from contextlib import ExitStack
-            from module.device.platform.mac_awake import keep_awake
+            from module.device.platform.mac_scheduler import enter_scheduler_guards
             with ExitStack() as stack:
-                stack.enter_context(keep_awake())
-                if self.uses_mumu_lifecycle():
-                    from module.device.platform.mumu_pro import keep_emulator_minimized
-                    stack.enter_context(keep_emulator_minimized(enabled=self.minimize_emulator_enabled))
+                enter_scheduler_guards(self, stack)
                 return self._scheduler_loop()
         return self._scheduler_loop()
 

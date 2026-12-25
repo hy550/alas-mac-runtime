@@ -5,12 +5,12 @@ module.ocr.al_ocr and gets the class built here, which runs
 module/ocr/onnx_ocr.py on ONNX Runtime. MXNet and cnocr are not imported.
 
 Environment:
-    ALAS_OCR_BACKEND   "onnx" (default) is the only backend. Any other value
-                       (such as the former "mxnet" and "shadow") is logged as
-                       a warning and onnx is used. A model that ONNX cannot
-                       load (onnxruntime or the model file missing, or a
-                       mismatch with bin/onnx_models/manifest.json) is logged
-                       as an error and raises; there is no fallback.
+    ALAS_OCR_BACKEND   "onnx" (default when unset) or "ane" (Apple Silicon Neural
+                       Engine via CoreML EnumeratedShapes + Accelerate AMX).
+                       Any other value (such as the former "mxnet" and "shadow")
+                       is logged as a warning and onnx is used. A model that the
+                       selected backend cannot load is logged as an error and
+                       raises; there is no MXNet fallback.
     ALAS_OCR_CAPTURE   "1" saves each OCR batch (input images, alphabet and
                        result) under log/ocr_capture/<model>/. Capped by
                        ALAS_OCR_CAPTURE_MAX_MB (default 500) and
@@ -28,7 +28,7 @@ import numpy as np
 from module.logger import logger
 
 CAPTURE_ROOT = Path(os.environ.get('ALAS_OCR_CAPTURE_DIR', './log/ocr_capture'))
-BACKENDS = ('onnx',)
+BACKENDS = ('onnx', 'ane')
 
 
 def backend_name():
@@ -125,12 +125,19 @@ def _build_alocr():
     backend = backend_name()
     if backend not in BACKENDS:
         logger.warning(f'OCR backend "{backend}" is not available on this Mac (MXNet OCR was removed); using onnx')
+        backend = 'onnx'
     capture = capture_enabled()
-    logger.info(f'OCR backend: onnx via Mac hook, capture {"on" if capture else "off"}')
-    from module.ocr.onnx_ocr import OnnxOcr
+    logger.info(f'OCR backend: {backend} via Mac hook, capture {"on" if capture else "off"}')
 
-    class AlOcr(OnnxOcr):
-        engine_name = 'onnx'
+    if backend == 'ane':
+        from module.ocr.ane_ocr import AneOcr as BaseOcr
+        backend_label = 'ANE'
+    else:
+        from module.ocr.onnx_ocr import OnnxOcr as BaseOcr
+        backend_label = 'ONNX'
+
+    class AlOcr(BaseOcr):
+        engine_name = backend
         _load_error_logged = False
 
         def _ensure_loaded(self):
@@ -139,7 +146,7 @@ def _build_alocr():
             except Exception as error:
                 if not self._load_error_logged:
                     self._load_error_logged = True
-                    logger.error(f'OCR model {model_name_of(self._args)} cannot load in ONNX '
+                    logger.error(f'OCR model {model_name_of(self._args)} cannot load in {backend_label} '
                                  f'({type(error).__name__}: {error})')
                 raise
 

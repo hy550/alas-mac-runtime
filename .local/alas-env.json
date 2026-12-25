@@ -1,14 +1,19 @@
 {
   "_comment": "Environment for ALAS processes started on this Mac. Read by .local/alas_env.py, which .local/alas-background.py, .local/run-tests.sh and the planned Rust supervisor all use. {ROOT}, {LOCAL} and {HOME} are replaced at load time. Changes apply after Stop ALAS and Start ALAS.",
   "env": {
-    "PATH": "{LOCAL}/env/bin:{LOCAL}/platform-tools:/usr/bin:/bin:/usr/sbin:/sbin",
+    "PATH": "{LOCAL}/env/bin:{HOME}/.local/bin:{HOME}/Library/Android/sdk/platform-tools:{LOCAL}/platform-tools:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
     "HOME": "{HOME}",
     "MPLCONFIGDIR": "{LOCAL}/matplotlib",
     "PYTHONNOUSERSITE": "1",
     "OMP_NUM_THREADS": "2",
     "OPENBLAS_NUM_THREADS": "2",
     "PYTHONPATH": "{LOCAL}/ocr_hook",
-    "ALAS_OCR_BACKEND": "onnx",
-    "ALAS_OCR_CAPTURE": "0"
+    "ALAS_OCR_BACKEND": "ane",
+    "ALAS_OCR_CAPTURE": "0",
+    "APKSIM_IDLE_FPS": "5",
+    "APKSIM_LAUNCH_SCRIPT": "/Volumes/untitled/APK_sim/launch_azurlane.sh",
+    "APKSIM_MINIMIZE_DELAY": "15",
+    "APKSIM_MIN_QUIT_IDLE_SECONDS": "360",
+    "APKSIM_ADB_PORT": "5555"
   }
 }
